@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, PanResponder, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,6 +35,28 @@ const ACCION_POR_NODO: Record<string, string> = Object.fromEntries(
 );
 const NODOS_HIT = sceneSpec.objetos.filter((o) => o.zona_toque).map((o) => o.nodo);
 
+// Aislado y memoizado para que las actualizaciones del overlay del nombre
+// (hasta 30 veces/seg, ver OVERLAY_INTERVALO_S) no vuelvan a renderizar la
+// escena 3D: si `model`/`onPress` no cambian de identidad, React.memo evita
+// tocar FilamentView/ModelRenderer y así no hay parpadeo.
+const SceneCanvas = React.memo(function SceneCanvas({
+  model,
+  onPress,
+}: {
+  model: ReturnType<typeof useModel>;
+  onPress: (entity: Entity) => void;
+}) {
+  return (
+    <FilamentView style={styles.filamentView}>
+      {/* Fondo gris claro de estudio (estilo opción 4) */}
+      <Skybox colorInHex="#E6E6E6" />
+      <DefaultLight />
+      <Light type="directional" intensity={20_000} colorKelvin={6_500} direction={[-0.6, -1, -0.8]} />
+      <ModelRenderer model={model} onPress={onPress} />
+    </FilamentView>
+  );
+});
+
 // --- Cámara fija (vista frontal un poco girada; se ve la correa colgada del mueble) ---
 const TARGET: [number, number, number] = [0.02, 0.3, 0];
 const BASE_YAW = -1.69; // rad, alrededor del eje Y
@@ -63,14 +85,11 @@ const ANCLA_NOMBRE_POS: [number, number, number] = [0.587, 0.712, -0.249];
 const PANEL_ANCHO_M = 0.3; // nombre_mascota.area_texto_m.ancho
 const PANEL_ALTO_M = 0.16; // nombre_mascota.area_texto_m.alto
 const COLOR_NOMBRE_DEFECTO = '#333333';
-// Asunción sobre cómo Filament deriva el FOV desde setLensProjection(focalMM, ...):
-// un sensor 35mm de 24mm de alto, usado para el FOV vertical (tanHalfV = 12/focalMM).
-// Si el cuadrado de depuración no coincide con el centro del panel en el móvil,
-// este es el primer número a revisar.
+// Cómo Filament deriva el FOV desde setLensProjection(focalMM, ...): un sensor
+// 35mm de 24mm de alto, usado para el FOV vertical (tanHalfV = 12/focalMM).
+// Calibrado y confirmado en el dispositivo (el punto proyectado coincidía con
+// el centro del cuadro).
 const SENSOR_ALTO_MM = 24;
-// Limita a ~30 fps las actualizaciones del overlay desde el hilo de render
-// (la proyección en sí es barata; lo caro es el salto a JS con runOnJS).
-const OVERLAY_INTERVALO_S = 1 / 30;
 
 /**
  * POC temporal: escena 3D del perro cargada con react-native-filament.
@@ -97,37 +116,55 @@ function Scene3DPocContent({
   nombreMascota: string;
   colorNombre: string;
 }) {
+  // useModel() devuelve un objeto nuevo en cada render aunque su contenido
+  // (asset/rootEntity/boundingBox) sea estable; de ahí el parpadeo: cualquier
+  // efecto o memo con `model` entero en sus deps se disparaba en cada
+  // renderizado (30/seg por el overlay). `modelAsset` es la parte que de
+  // verdad cambia solo cuando el modelo cambia, y `modeloEstable` es la
+  // versión memoizada que se pasa a SceneCanvas (React.memo) para que sus
+  // props no cambien de identidad sin motivo.
   const model = useModel(sceneAsset, { addToScene: false });
+  const modelAsset = model.state === 'loaded' ? model.asset : null;
+  // `model` se omite a propósito de las deps: es un objeto nuevo en cada
+  // render (ver comentario arriba), así que incluirlo anularía la memoización
+  // que se busca aquí. state/modelAsset ya capturan todo lo que de verdad cambia.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const modeloEstable = useMemo(() => model, [model.state, modelAsset]);
   const { scene, nameComponentManager, camera, view } = useFilamentContext();
 
   // Añadir a la escena todas las entidades menos las zonas de toque
   useEffect(() => {
-    if (model.state !== 'loaded') return;
-    const asset = model.asset;
+    if (modelAsset == null) return;
+    const asset = modelAsset;
     const hitIds = new Set(
       NODOS_HIT.map((n) => asset.getFirstEntityByName(n)?.id).filter((id): id is number => id != null)
     );
     const visibles = asset.getEntities().filter((e) => !hitIds.has(e.id));
     scene.addEntities(visibles);
     return () => scene.removeEntities(visibles);
-  }, [model, scene]);
+  }, [modelAsset, scene]);
 
   const ultimoToque = useRef<{ nombre: string; hora: number } | null>(null);
-  const onPress = (entity: Entity) => {
-    const nombre = nameComponentManager.getEntityName(entity) ?? '(sin nombre)';
-    const accion = ACCION_POR_NODO[nombre];
-    const ahora = Date.now();
-    const esDobleToque =
-      ultimoToque.current?.nombre === nombre && ahora - ultimoToque.current.hora < DOBLE_TOQUE_MS;
-    console.log('[POC3D] toque en', nombre, '->', accion ?? 'decorativo', esDobleToque ? '(confirmado)' : '');
-    if (esDobleToque) {
-      ultimoToque.current = null;
-      onAccion(nombre, accion, true);
-    } else {
-      ultimoToque.current = { nombre, hora: ahora };
-      onAccion(nombre, accion, false);
-    }
-  };
+  // Memoizado: es prop de SceneCanvas (React.memo), y una identidad nueva en
+  // cada render anularía el memo y volvería a renderizar la escena 3D entera.
+  const onPress = useCallback(
+    (entity: Entity) => {
+      const nombre = nameComponentManager.getEntityName(entity) ?? '(sin nombre)';
+      const accion = ACCION_POR_NODO[nombre];
+      const ahora = Date.now();
+      const esDobleToque =
+        ultimoToque.current?.nombre === nombre && ahora - ultimoToque.current.hora < DOBLE_TOQUE_MS;
+      console.log('[POC3D] toque en', nombre, '->', accion ?? 'decorativo', esDobleToque ? '(confirmado)' : '');
+      if (esDobleToque) {
+        ultimoToque.current = null;
+        onAccion(nombre, accion, true);
+      } else {
+        ultimoToque.current = { nombre, hora: ahora };
+        onAccion(nombre, accion, false);
+      }
+    },
+    [nameComponentManager, onAccion]
+  );
 
   // Distancia de la cámara (la cambia el pellizco desde JS y la lee el hilo de render)
   const distancia = useSharedValue(DIST_INICIAL);
@@ -136,7 +173,6 @@ function Scene3DPocContent({
   const pitchOffset = useSharedValue(0);
   const aspectoPrevio = useSharedValue(0);
   const t0 = useSharedValue(0);
-  const ultimoOverlayT = useSharedValue(0);
 
   // Tamaño real (en puntos RN) del View que envuelve el FilamentView, para
   // convertir las coordenadas NDC de la proyección a píxeles del overlay.
@@ -186,67 +222,67 @@ function Scene3DPocContent({
     // --- Proyección del ancla del cuadro a coordenadas de pantalla (overlay RN) ---
     // Misma base que usa lookAt: adelante (hacia el objetivo), derecha y
     // arriba ortogonalizado, para no duplicar una cámara distinta a la real.
-    if (now - ultimoOverlayT.value >= OVERLAY_INTERVALO_S) {
-      // eslint-disable-next-line react-hooks/immutability
-      ultimoOverlayT.value = now;
+    // Se recalcula en cada frame (sin limitar a ~30fps): la cámara se mueve
+    // en cada frame nativo, y limitar el overlay a una tasa menor lo deja
+    // visiblemente a la zaga durante un paneo rápido.
+    const fx = TARGET[0] - eyeX;
+    const fy = TARGET[1] - eyeY;
+    const fz = TARGET[2] - eyeZ;
+    const fLen = Math.sqrt(fx * fx + fy * fy + fz * fz);
+    const fwX = fx / fLen;
+    const fwY = fy / fLen;
+    const fwZ = fz / fLen;
+    // derecha = normalize(cross(adelante, [0,1,0]))
+    const rX0 = -fwZ;
+    const rZ0 = fwX;
+    const rLen = Math.sqrt(rX0 * rX0 + rZ0 * rZ0);
+    const rX = rX0 / rLen;
+    const rZ = rZ0 / rLen;
+    // arriba_cámara = cross(derecha, adelante); derecha.y es 0
+    const upX = -rZ * fwY;
+    const upY = rZ * fwX - rX * fwZ;
+    const upZ = rX * fwY;
 
-      const fx = TARGET[0] - eyeX;
-      const fy = TARGET[1] - eyeY;
-      const fz = TARGET[2] - eyeZ;
-      const fLen = Math.sqrt(fx * fx + fy * fy + fz * fz);
-      const fwX = fx / fLen;
-      const fwY = fy / fLen;
-      const fwZ = fz / fLen;
-      // derecha = normalize(cross(adelante, [0,1,0]))
-      const rX0 = -fwZ;
-      const rZ0 = fwX;
-      const rLen = Math.sqrt(rX0 * rX0 + rZ0 * rZ0);
-      const rX = rX0 / rLen;
-      const rZ = rZ0 / rLen;
-      // arriba_cámara = cross(derecha, adelante); derecha.y es 0
-      const upX = -rZ * fwY;
-      const upY = rZ * fwX - rX * fwZ;
-      const upZ = rX * fwY;
+    const tanHalfV = SENSOR_ALTO_MM / 2 / FOCAL_MM;
+    const tanHalfH = tanHalfV * aspect;
 
-      const tanHalfV = SENSOR_ALTO_MM / 2 / FOCAL_MM;
-      const tanHalfH = tanHalfV * aspect;
-
-      const proyectar = (px: number, py: number, pz: number) => {
-        const dx = px - eyeX;
-        const dy = py - eyeY;
-        const dz = pz - eyeZ;
-        const vx = dx * rX + dz * rZ; // right.y es 0 (cross(adelante,[0,1,0]))
-        const vy = dx * upX + dy * upY + dz * upZ;
-        const vzDelante = -(dx * fwX + dy * fwY + dz * fwZ); // distancia delante de la cámara
-        return {
-          ndcX: vx / (vzDelante * tanHalfH),
-          ndcY: vy / (vzDelante * tanHalfV),
-          delante: vzDelante > 0,
-        };
+    const proyectar = (px: number, py: number, pz: number) => {
+      const dx = px - eyeX;
+      const dy = py - eyeY;
+      const dz = pz - eyeZ;
+      const vx = dx * rX + dz * rZ; // right.y es 0 (cross(adelante,[0,1,0]))
+      const vy = dx * upX + dy * upY + dz * upZ;
+      // dot(P-eye, adelante): positivo cuando P está delante de la cámara
+      // (adelante apunta de eye hacia target, hacia dentro de la escena).
+      const vzDelante = dx * fwX + dy * fwY + dz * fwZ;
+      return {
+        ndcX: vx / (vzDelante * tanHalfH),
+        ndcY: vy / (vzDelante * tanHalfV),
+        delante: vzDelante > 0,
       };
+    };
 
-      const [ax, ay, az] = ANCLA_NOMBRE_POS;
-      const centro = proyectar(ax, ay, az);
-      const bordeAncho = proyectar(
-        ax + rX * (PANEL_ANCHO_M / 2),
-        ay,
-        az + rZ * (PANEL_ANCHO_M / 2)
-      );
-      const bordeAlto = proyectar(
-        ax + upX * (PANEL_ALTO_M / 2),
-        ay + upY * (PANEL_ALTO_M / 2),
-        az + upZ * (PANEL_ALTO_M / 2)
-      );
+    const [ax, ay, az] = ANCLA_NOMBRE_POS;
+    const centro = proyectar(ax, ay, az);
+    const bordeAncho = proyectar(
+      ax + rX * (PANEL_ANCHO_M / 2),
+      ay,
+      az + rZ * (PANEL_ANCHO_M / 2)
+    );
+    const bordeAlto = proyectar(
+      ax + upX * (PANEL_ALTO_M / 2),
+      ay + upY * (PANEL_ALTO_M / 2),
+      az + upZ * (PANEL_ALTO_M / 2)
+    );
 
-      actualizarOverlay(
-        centro.ndcX,
-        centro.ndcY,
-        Math.abs(bordeAncho.ndcX - centro.ndcX),
-        Math.abs(bordeAlto.ndcY - centro.ndcY),
-        centro.delante ? 1 : 0
-      );
-    }
-  }, [view, camera, distancia, yawOffset, pitchOffset, aspectoPrevio, t0, ultimoOverlayT, actualizarOverlay]);
+    actualizarOverlay(
+      centro.ndcX,
+      centro.ndcY,
+      Math.abs(bordeAncho.ndcX - centro.ndcX),
+      Math.abs(bordeAlto.ndcY - centro.ndcY),
+      centro.delante ? 1 : 0
+    );
+  }, [view, camera, distancia, yawOffset, pitchOffset, aspectoPrevio, t0, actualizarOverlay]);
 
   // 1 dedo = paneo pequeño y acotado; 2 dedos = zoom (pellizco).
   const pinchDistance = useRef<number | null>(null);
@@ -314,8 +350,6 @@ function Scene3DPocContent({
             top: centroYpx - altoPx / 2,
             width: anchoPx,
             height: altoPx,
-            marcadorLeft: centroXpx - 5,
-            marcadorTop: centroYpx - 5,
           };
         })()
       : null;
@@ -326,13 +360,7 @@ function Scene3DPocContent({
       onLayout={(e) => setOverlayLayout(e.nativeEvent.layout)}
       {...panResponder.panHandlers}
     >
-      <FilamentView style={styles.filamentView}>
-        {/* Fondo gris claro de estudio (estilo opción 4) */}
-        <Skybox colorInHex="#E6E6E6" />
-        <DefaultLight />
-        <Light type="directional" intensity={20_000} colorKelvin={6_500} direction={[-0.6, -1, -0.8]} />
-        <ModelRenderer model={model} onPress={onPress} />
-      </FilamentView>
+      <SceneCanvas model={modeloEstable} onPress={onPress} />
       {overlayEstilo && (
         <>
           <View
@@ -355,15 +383,6 @@ function Scene3DPocContent({
               {nombreMascota}
             </Text>
           </View>
-          {/* DEBUG: marcador de calibración del punto proyectado (Anchor_Nombre).
-              Quitar en cuanto coincida visualmente con el centro del cuadro. */}
-          <View
-            pointerEvents="none"
-            style={[
-              styles.marcadorDebug,
-              { left: overlayEstilo.marcadorLeft, top: overlayEstilo.marcadorTop },
-            ]}
-          />
         </>
       )}
     </View>
@@ -519,11 +538,4 @@ const styles = StyleSheet.create({
   filamentView: { flex: 1 },
   nombreOverlay: { position: 'absolute', justifyContent: 'center', alignItems: 'center' },
   nombreTexto: { fontSize: 40, fontWeight: 'bold', textAlign: 'center' },
-  marcadorDebug: {
-    position: 'absolute',
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: 'magenta',
-  },
 });

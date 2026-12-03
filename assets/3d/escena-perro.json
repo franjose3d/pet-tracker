@@ -1,7 +1,7 @@
 {
   "archivo": "escena-perro.glb",
   "especie": "perro",
-  "version": 2,
+  "version": 4,
   "unidades": "metros",
   "eje_arriba": "+Y (glTF)",
   "origen_objetos": "base centrada de cada objeto",
@@ -232,5 +232,21 @@
       "triangulos": 561,
       "vertices": 288
     }
-  ]
+  ],
+  "estilo": "Opción 4: mueble/comedero verde oliva, arenero original (paredes oscuras + césped), alfombra salmón con huesos blancos, cama crema con almohadillas marrones, correa naranja; fondo gris claro",
+  "camara": {
+    "objetivo": [
+      0.02,
+      0.3,
+      0
+    ],
+    "yaw_rad": -1.69,
+    "pitch_rad": 0.46,
+    "distancia_m": 2.6,
+    "zoom_m": [
+      1.4,
+      3.4
+    ],
+    "nota": "vista frontal fija con balanceo suave; sin órbita ni paneo"
+  }
 }

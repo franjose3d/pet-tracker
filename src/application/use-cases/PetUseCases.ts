@@ -18,6 +18,7 @@ export interface CreatePetDTO {
   species?: PetSpecies;
   gender?: PetGender;
   goesOnWalks?: boolean;
+  colorNombre?: string;
 }
 
 export class SavePetUseCase {
@@ -34,6 +35,7 @@ export class SavePetUseCase {
       species: dto.species,
       gender: dto.gender,
       goesOnWalks: dto.goesOnWalks,
+      colorNombre: dto.colorNombre,
     });
 
     await this.petRepository.save(pet);
@@ -51,6 +53,7 @@ export interface UpdatePetDTO {
   species?: PetSpecies;
   gender?: PetGender;
   goesOnWalks?: boolean;
+  colorNombre?: string;
 }
 
 export class UpdatePetUseCase {

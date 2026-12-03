@@ -99,6 +99,7 @@ describe('SupabasePetRepository', () => {
       species: 'dog',
       gender: 'male',
       goes_on_walks: true,
+      color_nombre: '#333333',
     });
   });
 

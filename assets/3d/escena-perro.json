@@ -1,252 +1,319 @@
 {
-  "archivo": "escena-perro.glb",
-  "especie": "perro",
-  "version": 4,
-  "unidades": "metros",
-  "eje_arriba": "+Y (glTF)",
-  "origen_objetos": "base centrada de cada objeto",
-  "motor": "react-native-filament",
-  "acciones": {
-    "perfil": "Abre el perfil de la mascota",
-    "comida": "Registrar/ver comidas",
-    "medicina": "Registrar/ver medicación",
-    "paseo": "Iniciar/ver paseos",
-    "deposiciones": "Registrar deposiciones hechas en casa (arenero; también para gatos)",
-    "historial": "Abre la pestaña Historial clínico de la mascota"
+ "archivo": "escena-perro.glb",
+ "especie": "perro",
+ "version": 5,
+ "unidades": "metros",
+ "eje_arriba": "+Y (glTF)",
+ "origen_objetos": "base centrada de cada objeto",
+ "motor": "react-native-filament",
+ "acciones": {
+  "perfil": "Abre el perfil de la mascota",
+  "comida": "Registrar/ver comidas",
+  "medicina": "Registrar/ver medicación",
+  "paseo": "Iniciar/ver paseos",
+  "deposiciones": "Registrar deposiciones hechas en casa (arenero; también para gatos)",
+  "historial": "Abre la pestaña Historial clínico de la mascota",
+  "nombre": "Abre el editor del nombre de la mascota y del color del texto (toque sobre el cuadro colgado)"
+ },
+ "reglas_codigo": [
+  "La acción de cada nodo está en extras.accion del glTF.",
+  "Los nodos Hit_* son zonas de toque invisibles: ocultarlos al renderizar pero usarlos para detectar el toque; tienen la misma accion que su padre.",
+  "Al tocar un nodo sin accion, subir por los padres hasta encontrar una.",
+  "Mueble y Alfombra son decorativos (sin accion).",
+  "Las acciones 'deposiciones' e 'historial' pueden no existir aún en la app: comprobar y añadir el tipo de evento si falta.",
+  "Cuadro es el cartel colgado; su accion es 'nombre'. El texto NO está en el glb: la app dibuja el nombre de la mascota (React Native) sobre el nodo Anchor_Nombre proyectando su posición a pantalla."
+ ],
+ "texturas": "JPEG; 1024 px (Cama, Arenero, Mueble, Plato) y 512 px (Botiquin, Cartilla, Correa, Alfombra)",
+ "objetos": [
+  {
+   "nodo": "Alfombra",
+   "accion": null,
+   "interactivo": false,
+   "zona_toque": false,
+   "padre": null,
+   "posicion_m": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "medidas_m": [
+    1.211,
+    1.211,
+    0.006
+   ],
+   "triangulos": 32,
+   "vertices": 18
   },
-  "reglas_codigo": [
-    "La acción de cada nodo está en extras.accion del glTF.",
-    "Los nodos Hit_* son zonas de toque invisibles: ocultarlos al renderizar pero usarlos para detectar el toque; tienen la misma accion que su padre.",
-    "Al tocar un nodo sin accion, subir por los padres hasta encontrar una.",
-    "Mueble y Alfombra son decorativos (sin accion).",
-    "Las acciones 'deposiciones' e 'historial' pueden no existir aún en la app: comprobar y añadir el tipo de evento si falta."
-  ],
-  "texturas": "JPEG; 1024 px (Cama, Arenero, Mueble, Plato) y 512 px (Botiquin, Cartilla, Correa, Alfombra)",
-  "objetos": [
-    {
-      "nodo": "Alfombra",
-      "accion": null,
-      "interactivo": false,
-      "zona_toque": false,
-      "padre": null,
-      "posicion_m": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "medidas_m": [
-        1.211,
-        1.211,
-        0.006
-      ],
-      "triangulos": 32,
-      "vertices": 18
-    },
-    {
-      "nodo": "Arenero",
-      "accion": "deposiciones",
-      "interactivo": true,
-      "zona_toque": false,
-      "padre": null,
-      "posicion_m": [
-        0.413,
-        0.325,
-        0.007
-      ],
-      "medidas_m": [
-        0.375,
-        0.543,
-        0.263
-      ],
-      "triangulos": 11780,
-      "vertices": 5892
-    },
-    {
-      "nodo": "Botiquin",
-      "accion": "medicina",
-      "interactivo": true,
-      "zona_toque": false,
-      "padre": null,
-      "posicion_m": [
-        0.496,
-        -0.353,
-        0.439
-      ],
-      "medidas_m": [
-        0.084,
-        0.104,
-        0.123
-      ],
-      "triangulos": 3610,
-      "vertices": 1805
-    },
-    {
-      "nodo": "Cama",
-      "accion": "perfil",
-      "interactivo": true,
-      "zona_toque": false,
-      "padre": null,
-      "posicion_m": [
-        -0.223,
-        0.007,
-        0.006
-      ],
-      "medidas_m": [
-        0.63,
-        0.63,
-        0.241
-      ],
-      "triangulos": 11020,
-      "vertices": 5512
-    },
-    {
-      "nodo": "Cartilla",
-      "accion": "historial",
-      "interactivo": true,
-      "zona_toque": false,
-      "padre": null,
-      "posicion_m": [
-        0.486,
-        -0.5,
-        0.453
-      ],
-      "medidas_m": [
-        0.071,
-        0.1,
-        0.12
-      ],
-      "triangulos": 2272,
-      "vertices": 1138
-    },
-    {
-      "nodo": "Correa",
-      "accion": "paseo",
-      "interactivo": true,
-      "zona_toque": false,
-      "padre": null,
-      "posicion_m": [
-        0.583,
-        -0.267,
-        0.16
-      ],
-      "medidas_m": [
-        0.087,
-        0.038,
-        0.461
-      ],
-      "triangulos": 1226,
-      "vertices": 609
-    },
-    {
-      "nodo": "Hit_Botiquin",
-      "accion": "medicina",
-      "interactivo": false,
-      "zona_toque": true,
-      "padre": "Botiquin",
-      "posicion_m": [
-        0.496,
-        -0.353,
-        0.439
-      ],
-      "medidas_m": [
-        0.114,
-        0.134,
-        0.153
-      ],
-      "triangulos": 12,
-      "vertices": 8
-    },
-    {
-      "nodo": "Hit_Cartilla",
-      "accion": "historial",
-      "interactivo": false,
-      "zona_toque": true,
-      "padre": "Cartilla",
-      "posicion_m": [
-        0.486,
-        -0.5,
-        0.453
-      ],
-      "medidas_m": [
-        0.101,
-        0.13,
-        0.15
-      ],
-      "triangulos": 12,
-      "vertices": 8
-    },
-    {
-      "nodo": "Hit_Correa",
-      "accion": "paseo",
-      "interactivo": false,
-      "zona_toque": true,
-      "padre": "Correa",
-      "posicion_m": [
-        0.583,
-        -0.267,
-        0.16
-      ],
-      "medidas_m": [
-        0.117,
-        0.068,
-        0.491
-      ],
-      "triangulos": 12,
-      "vertices": 8
-    },
-    {
-      "nodo": "Mueble",
-      "accion": null,
-      "interactivo": false,
-      "zona_toque": false,
-      "padre": null,
-      "posicion_m": [
-        0.485,
-        -0.427,
-        0.006
-      ],
-      "medidas_m": [
-        0.237,
-        0.31,
-        0.837
-      ],
-      "triangulos": 1003,
-      "vertices": 497
-    },
-    {
-      "nodo": "Plato",
-      "accion": "comida",
-      "interactivo": true,
-      "zona_toque": false,
-      "padre": null,
-      "posicion_m": [
-        0.291,
-        -0.432,
-        0.006
-      ],
-      "medidas_m": [
-        0.222,
-        0.29,
-        0.148
-      ],
-      "triangulos": 561,
-      "vertices": 288
-    }
-  ],
-  "estilo": "Opción 4: mueble/comedero verde oliva, arenero original (paredes oscuras + césped), alfombra salmón con huesos blancos, cama crema con almohadillas marrones, correa naranja; fondo gris claro",
-  "camara": {
-    "objetivo": [
-      0.02,
-      0.3,
-      0
-    ],
-    "yaw_rad": -1.69,
-    "pitch_rad": 0.46,
-    "distancia_m": 2.6,
-    "zoom_m": [
-      1.4,
-      3.4
-    ],
-    "nota": "vista frontal fija con balanceo suave; sin órbita ni paneo"
+  {
+   "nodo": "Arenero",
+   "accion": "deposiciones",
+   "interactivo": true,
+   "zona_toque": false,
+   "padre": null,
+   "posicion_m": [
+    0.413,
+    0.325,
+    0.007
+   ],
+   "medidas_m": [
+    0.375,
+    0.543,
+    0.263
+   ],
+   "triangulos": 11780,
+   "vertices": 5892
+  },
+  {
+   "nodo": "Botiquin",
+   "accion": "medicina",
+   "interactivo": true,
+   "zona_toque": false,
+   "padre": null,
+   "posicion_m": [
+    0.496,
+    -0.353,
+    0.439
+   ],
+   "medidas_m": [
+    0.084,
+    0.104,
+    0.123
+   ],
+   "triangulos": 3610,
+   "vertices": 1805
+  },
+  {
+   "nodo": "Cama",
+   "accion": "perfil",
+   "interactivo": true,
+   "zona_toque": false,
+   "padre": null,
+   "posicion_m": [
+    -0.223,
+    0.007,
+    0.006
+   ],
+   "medidas_m": [
+    0.63,
+    0.63,
+    0.241
+   ],
+   "triangulos": 11020,
+   "vertices": 5512
+  },
+  {
+   "nodo": "Cartilla",
+   "accion": "historial",
+   "interactivo": true,
+   "zona_toque": false,
+   "padre": null,
+   "posicion_m": [
+    0.486,
+    -0.5,
+    0.453
+   ],
+   "medidas_m": [
+    0.071,
+    0.1,
+    0.12
+   ],
+   "triangulos": 2272,
+   "vertices": 1138
+  },
+  {
+   "nodo": "Correa",
+   "accion": "paseo",
+   "interactivo": true,
+   "zona_toque": false,
+   "padre": null,
+   "posicion_m": [
+    0.583,
+    -0.267,
+    0.16
+   ],
+   "medidas_m": [
+    0.087,
+    0.038,
+    0.461
+   ],
+   "triangulos": 1226,
+   "vertices": 609
+  },
+  {
+   "nodo": "Hit_Botiquin",
+   "accion": "medicina",
+   "interactivo": false,
+   "zona_toque": true,
+   "padre": "Botiquin",
+   "posicion_m": [
+    0.496,
+    -0.353,
+    0.439
+   ],
+   "medidas_m": [
+    0.114,
+    0.134,
+    0.153
+   ],
+   "triangulos": 12,
+   "vertices": 8
+  },
+  {
+   "nodo": "Hit_Cartilla",
+   "accion": "historial",
+   "interactivo": false,
+   "zona_toque": true,
+   "padre": "Cartilla",
+   "posicion_m": [
+    0.486,
+    -0.5,
+    0.453
+   ],
+   "medidas_m": [
+    0.101,
+    0.13,
+    0.15
+   ],
+   "triangulos": 12,
+   "vertices": 8
+  },
+  {
+   "nodo": "Hit_Correa",
+   "accion": "paseo",
+   "interactivo": false,
+   "zona_toque": true,
+   "padre": "Correa",
+   "posicion_m": [
+    0.583,
+    -0.267,
+    0.16
+   ],
+   "medidas_m": [
+    0.117,
+    0.068,
+    0.491
+   ],
+   "triangulos": 12,
+   "vertices": 8
+  },
+  {
+   "nodo": "Mueble",
+   "accion": null,
+   "interactivo": false,
+   "zona_toque": false,
+   "padre": null,
+   "posicion_m": [
+    0.485,
+    -0.427,
+    0.006
+   ],
+   "medidas_m": [
+    0.237,
+    0.31,
+    0.837
+   ],
+   "triangulos": 1003,
+   "vertices": 497
+  },
+  {
+   "nodo": "Plato",
+   "accion": "comida",
+   "interactivo": true,
+   "zona_toque": false,
+   "padre": null,
+   "posicion_m": [
+    0.291,
+    -0.432,
+    0.006
+   ],
+   "medidas_m": [
+    0.222,
+    0.29,
+    0.148
+   ],
+   "triangulos": 561,
+   "vertices": 288
+  },
+  {
+   "nodo": "Cuadro",
+   "accion": "nombre",
+   "interactivo": true,
+   "zona_toque": false,
+   "padre": null,
+   "posicion_m": [
+    0.6,
+    0.249,
+    0.712
+   ],
+   "medidas_m": [
+    0.02,
+    0.34,
+    0.2
+   ],
+   "triangulos": 24,
+   "vertices": 16
+  },
+  {
+   "nodo": "Anchor_Nombre",
+   "accion": null,
+   "interactivo": false,
+   "zona_toque": false,
+   "padre": "Cuadro",
+   "tipo": "ancla (empty, sin malla)",
+   "posicion_m": [
+    0.587,
+    0.249,
+    0.712
+   ],
+   "medidas_m": [
+    0,
+    0,
+    0
+   ],
+   "triangulos": 0,
+   "vertices": 0
   }
+ ],
+ "estilo": "Opción 4: mueble/comedero verde oliva, arenero original (paredes oscuras + césped), alfombra salmón con huesos blancos, cama crema con almohadillas marrones, correa naranja; fondo gris claro Cuadro colgado con marco marrón y panel crema, sin texto (lo pone la app).",
+ "camara": {
+  "objetivo": [
+   0.02,
+   0.3,
+   0
+  ],
+  "yaw_rad": -1.69,
+  "pitch_rad": 0.46,
+  "distancia_m": 2.6,
+  "zoom_m": [
+   1.4,
+   3.4
+  ],
+  "nota": "vista frontal fija con balanceo suave; sin órbita ni paneo"
+ },
+ "nombre_mascota": {
+  "nodo_ancla": "Anchor_Nombre",
+  "nodo_cartel": "Cuadro",
+  "ancla_mundo_m_gltf": [
+   0.587,
+   0.712,
+   -0.249
+  ],
+  "orientacion": "el frente del cartel mira hacia -X (glTF); la cámara de la app está en ese lado",
+  "area_texto_m": {
+   "ancho": 0.3,
+   "alto": 0.16
+  },
+  "color_panel": "#EDE6D1 (crema)",
+  "max_caracteres_recomendado": 12,
+  "paleta_colores_sugerida": [
+   "#333333",
+   "#5E6A3B",
+   "#8B4A2B",
+   "#2F5D8A",
+   "#B23A48",
+   "#6B4C9A",
+   "#E0A100",
+   "#E07A1F"
+  ]
+ }
 }

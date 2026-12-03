@@ -12,6 +12,7 @@ const serializePet = (pet: Pet): PetProps => ({
   species: pet.species,
   gender: pet.gender,
   goesOnWalks: pet.goesOnWalks,
+  colorNombre: pet.colorNombre,
 });
 
 /**

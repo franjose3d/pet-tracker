@@ -16,6 +16,8 @@ export interface PetProps {
    * muchos no salen nunca y no tiene sentido ofrecerles el flujo de paseo.
    */
   goesOnWalks?: boolean;
+  /** Color del texto en el cuadro con el nombre de la mascota (escena 3D). */
+  colorNombre?: string;
 }
 
 export class Pet {
@@ -28,6 +30,7 @@ export class Pet {
   readonly species?: PetSpecies;
   readonly gender?: PetGender;
   readonly goesOnWalks: boolean;
+  readonly colorNombre: string;
 
   constructor(props: PetProps) {
     this.id = props.id;
@@ -39,5 +42,6 @@ export class Pet {
     this.species = props.species;
     this.gender = props.gender;
     this.goesOnWalks = props.goesOnWalks ?? true;
+    this.colorNombre = props.colorNombre ?? '#333333';
   }
 }

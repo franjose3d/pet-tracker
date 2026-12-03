@@ -3,7 +3,7 @@ import { Alert, PanResponder, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useSharedValue } from 'react-native-worklets-core';
+import { useRunOnJS, useSharedValue } from 'react-native-worklets-core';
 import {
   DefaultLight,
   Entity,
@@ -17,6 +17,7 @@ import {
   useModel,
 } from 'react-native-filament';
 import { DroppingFormModal, DroppingFormValues } from '../components/DroppingFormModal';
+import { PetNameFormModal, PetNameFormValues } from '../components/PetNameFormModal';
 import { useDependencies } from '../context/DependencyContext';
 import { useActivePet } from '../context/ActivePetContext';
 
@@ -54,6 +55,23 @@ const PAN_SPEED = 0.0025;
 // muy fácil de disparar sin querer al panear/hacer zoom cerca de un objeto).
 const DOBLE_TOQUE_MS = 400;
 
+// --- Cuadro con el nombre (overlay de React Native sobre el FilamentView) ---
+// El texto no está en el glb: la posición del ancla viene del JSON
+// (nombre_mascota.ancla_mundo_m_gltf, ya en espacio glTF Y-arriba; coincide
+// con la transformación del nodo Anchor_Nombre). La constante basta.
+const ANCLA_NOMBRE_POS: [number, number, number] = [0.587, 0.712, -0.249];
+const PANEL_ANCHO_M = 0.3; // nombre_mascota.area_texto_m.ancho
+const PANEL_ALTO_M = 0.16; // nombre_mascota.area_texto_m.alto
+const COLOR_NOMBRE_DEFECTO = '#333333';
+// Asunción sobre cómo Filament deriva el FOV desde setLensProjection(focalMM, ...):
+// un sensor 35mm de 24mm de alto, usado para el FOV vertical (tanHalfV = 12/focalMM).
+// Si el cuadrado de depuración no coincide con el centro del panel en el móvil,
+// este es el primer número a revisar.
+const SENSOR_ALTO_MM = 24;
+// Limita a ~30 fps las actualizaciones del overlay desde el hilo de render
+// (la proyección en sí es barata; lo caro es el salto a JS con runOnJS).
+const OVERLAY_INTERVALO_S = 1 / 30;
+
 /**
  * POC temporal: escena 3D del perro cargada con react-native-filament.
  * Elimínese junto con la entrada de navegación temporal en App.tsx cuando la Fase 0 esté validada.
@@ -72,8 +90,12 @@ const DOBLE_TOQUE_MS = 400;
  */
 function Scene3DPocContent({
   onAccion,
+  nombreMascota,
+  colorNombre,
 }: {
   onAccion: (nombre: string, accion: string | undefined, confirmado: boolean) => void;
+  nombreMascota: string;
+  colorNombre: string;
 }) {
   const model = useModel(sceneAsset, { addToScene: false });
   const { scene, nameComponentManager, camera, view } = useFilamentContext();
@@ -114,6 +136,29 @@ function Scene3DPocContent({
   const pitchOffset = useSharedValue(0);
   const aspectoPrevio = useSharedValue(0);
   const t0 = useSharedValue(0);
+  const ultimoOverlayT = useSharedValue(0);
+
+  // Tamaño real (en puntos RN) del View que envuelve el FilamentView, para
+  // convertir las coordenadas NDC de la proyección a píxeles del overlay.
+  const [overlayLayout, setOverlayLayout] = useState({ width: 0, height: 0 });
+  // cx/cy: centro del ancla en NDC (-1..1, +1 arriba). medioAnchoNdc/medioAltoNdc:
+  // mitad del tamaño del panel (0.30 x 0.16 m) proyectado, también en unidades NDC.
+  const [overlayProy, setOverlayProy] = useState<{
+    cx: number;
+    cy: number;
+    medioAnchoNdc: number;
+    medioAltoNdc: number;
+    visible: boolean;
+  } | null>(null);
+
+  // Puente worklet -> JS: no se añade react-native-reanimated solo para esto,
+  // ya que react-native-worklets-core (ya instalado) trae su propio runOnJS.
+  const actualizarOverlay = useRunOnJS(
+    (cx: number, cy: number, medioAnchoNdc: number, medioAltoNdc: number, visible: number) => {
+      setOverlayProy({ cx, cy, medioAnchoNdc, medioAltoNdc, visible: visible === 1 });
+    },
+    []
+  );
 
   // aspectoPrevio/t0/distancia son useSharedValue de react-native-worklets-core:
   // mutar su .value desde un worklet es el uso previsto de la librería, no estado de React.
@@ -133,16 +178,75 @@ function Scene3DPocContent({
     const yaw = BASE_YAW + yawOffset.value + SWAY_YAW * Math.sin(t * 0.5);
     const pitch = BASE_PITCH + pitchOffset.value + SWAY_PITCH * Math.sin(t * 0.37);
     const d = distancia.value;
-    camera.lookAt(
-      [
-        TARGET[0] + d * Math.cos(pitch) * Math.sin(yaw),
-        TARGET[1] + d * Math.sin(pitch),
-        TARGET[2] + d * Math.cos(pitch) * Math.cos(yaw),
-      ],
-      TARGET,
-      [0, 1, 0]
-    );
-  }, [view, camera, distancia, yawOffset, pitchOffset, aspectoPrevio, t0]);
+    const eyeX = TARGET[0] + d * Math.cos(pitch) * Math.sin(yaw);
+    const eyeY = TARGET[1] + d * Math.sin(pitch);
+    const eyeZ = TARGET[2] + d * Math.cos(pitch) * Math.cos(yaw);
+    camera.lookAt([eyeX, eyeY, eyeZ], TARGET, [0, 1, 0]);
+
+    // --- Proyección del ancla del cuadro a coordenadas de pantalla (overlay RN) ---
+    // Misma base que usa lookAt: adelante (hacia el objetivo), derecha y
+    // arriba ortogonalizado, para no duplicar una cámara distinta a la real.
+    if (now - ultimoOverlayT.value >= OVERLAY_INTERVALO_S) {
+      // eslint-disable-next-line react-hooks/immutability
+      ultimoOverlayT.value = now;
+
+      const fx = TARGET[0] - eyeX;
+      const fy = TARGET[1] - eyeY;
+      const fz = TARGET[2] - eyeZ;
+      const fLen = Math.sqrt(fx * fx + fy * fy + fz * fz);
+      const fwX = fx / fLen;
+      const fwY = fy / fLen;
+      const fwZ = fz / fLen;
+      // derecha = normalize(cross(adelante, [0,1,0]))
+      const rX0 = -fwZ;
+      const rZ0 = fwX;
+      const rLen = Math.sqrt(rX0 * rX0 + rZ0 * rZ0);
+      const rX = rX0 / rLen;
+      const rZ = rZ0 / rLen;
+      // arriba_cámara = cross(derecha, adelante); derecha.y es 0
+      const upX = -rZ * fwY;
+      const upY = rZ * fwX - rX * fwZ;
+      const upZ = rX * fwY;
+
+      const tanHalfV = SENSOR_ALTO_MM / 2 / FOCAL_MM;
+      const tanHalfH = tanHalfV * aspect;
+
+      const proyectar = (px: number, py: number, pz: number) => {
+        const dx = px - eyeX;
+        const dy = py - eyeY;
+        const dz = pz - eyeZ;
+        const vx = dx * rX + dz * rZ; // right.y es 0 (cross(adelante,[0,1,0]))
+        const vy = dx * upX + dy * upY + dz * upZ;
+        const vzDelante = -(dx * fwX + dy * fwY + dz * fwZ); // distancia delante de la cámara
+        return {
+          ndcX: vx / (vzDelante * tanHalfH),
+          ndcY: vy / (vzDelante * tanHalfV),
+          delante: vzDelante > 0,
+        };
+      };
+
+      const [ax, ay, az] = ANCLA_NOMBRE_POS;
+      const centro = proyectar(ax, ay, az);
+      const bordeAncho = proyectar(
+        ax + rX * (PANEL_ANCHO_M / 2),
+        ay,
+        az + rZ * (PANEL_ANCHO_M / 2)
+      );
+      const bordeAlto = proyectar(
+        ax + upX * (PANEL_ALTO_M / 2),
+        ay + upY * (PANEL_ALTO_M / 2),
+        az + upZ * (PANEL_ALTO_M / 2)
+      );
+
+      actualizarOverlay(
+        centro.ndcX,
+        centro.ndcY,
+        Math.abs(bordeAncho.ndcX - centro.ndcX),
+        Math.abs(bordeAlto.ndcY - centro.ndcY),
+        centro.delante ? 1 : 0
+      );
+    }
+  }, [view, camera, distancia, yawOffset, pitchOffset, aspectoPrevio, t0, ultimoOverlayT, actualizarOverlay]);
 
   // 1 dedo = paneo pequeño y acotado; 2 dedos = zoom (pellizco).
   const pinchDistance = useRef<number | null>(null);
@@ -198,8 +302,30 @@ function Scene3DPocContent({
     [distancia, yawOffset, pitchOffset]
   );
 
+  const overlayEstilo =
+    overlayProy?.visible && overlayLayout.width > 0
+      ? (() => {
+          const centroXpx = ((overlayProy.cx + 1) / 2) * overlayLayout.width;
+          const centroYpx = ((1 - overlayProy.cy) / 2) * overlayLayout.height;
+          const anchoPx = overlayProy.medioAnchoNdc * overlayLayout.width;
+          const altoPx = overlayProy.medioAltoNdc * overlayLayout.height;
+          return {
+            left: centroXpx - anchoPx / 2,
+            top: centroYpx - altoPx / 2,
+            width: anchoPx,
+            height: altoPx,
+            marcadorLeft: centroXpx - 5,
+            marcadorTop: centroYpx - 5,
+          };
+        })()
+      : null;
+
   return (
-    <View style={styles.filamentView} {...panResponder.panHandlers}>
+    <View
+      style={styles.filamentView}
+      onLayout={(e) => setOverlayLayout(e.nativeEvent.layout)}
+      {...panResponder.panHandlers}
+    >
       <FilamentView style={styles.filamentView}>
         {/* Fondo gris claro de estudio (estilo opción 4) */}
         <Skybox colorInHex="#E6E6E6" />
@@ -207,6 +333,39 @@ function Scene3DPocContent({
         <Light type="directional" intensity={20_000} colorKelvin={6_500} direction={[-0.6, -1, -0.8]} />
         <ModelRenderer model={model} onPress={onPress} />
       </FilamentView>
+      {overlayEstilo && (
+        <>
+          <View
+            pointerEvents="none"
+            style={[
+              styles.nombreOverlay,
+              {
+                left: overlayEstilo.left,
+                top: overlayEstilo.top,
+                width: overlayEstilo.width,
+                height: overlayEstilo.height,
+              },
+            ]}
+          >
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[styles.nombreTexto, { color: colorNombre }]}
+            >
+              {nombreMascota}
+            </Text>
+          </View>
+          {/* DEBUG: marcador de calibración del punto proyectado (Anchor_Nombre).
+              Quitar en cuanto coincida visualmente con el centro del cuadro. */}
+          <View
+            pointerEvents="none"
+            style={[
+              styles.marcadorDebug,
+              { left: overlayEstilo.marcadorLeft, top: overlayEstilo.marcadorTop },
+            ]}
+          />
+        </>
+      )}
     </View>
   );
 }
@@ -228,10 +387,13 @@ export function Scene3DPocScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const [ultimo, setUltimo] = useState('Toca un objeto');
-  const { recordDroppingUseCase, gpsService, checkIntestinalHealthAlertUseCase } = useDependencies();
-  const { activePet } = useActivePet();
+  const { recordDroppingUseCase, gpsService, checkIntestinalHealthAlertUseCase, updatePetUseCase } =
+    useDependencies();
+  const { activePet, refreshPets } = useActivePet();
   const [isDroppingVisible, setIsDroppingVisible] = useState(false);
   const [isSavingDropping, setIsSavingDropping] = useState(false);
+  const [isNameEditVisible, setIsNameEditVisible] = useState(false);
+  const [isSavingName, setIsSavingName] = useState(false);
 
   // Mismo caso de uso que ProfileScreen.handleSaveDropping; aquí no hay listas
   // propias que refrescar (historial/gráficas), así que solo se guarda y se avisa.
@@ -263,6 +425,35 @@ export function Scene3DPocScreen() {
     }
   };
 
+  // Reutiliza el nombre de la mascota (editarlo aquí cambia Pet.name, igual que
+  // en SettingsScreen) y añade solo colorNombre; hay que repetir el resto de
+  // campos porque UpdatePetUseCase reconstruye el Pet entero desde el DTO.
+  const handleSaveName = async (values: PetNameFormValues) => {
+    if (!activePet) return;
+    setIsSavingName(true);
+    try {
+      await updatePetUseCase.execute({
+        id: activePet.id,
+        userId: activePet.userId,
+        name: values.name,
+        breed: activePet.breed,
+        age: activePet.age,
+        avatarUri: activePet.avatarUri,
+        species: activePet.species,
+        gender: activePet.gender,
+        goesOnWalks: activePet.goesOnWalks,
+        colorNombre: values.colorNombre,
+      });
+      await refreshPets();
+      setIsNameEditVisible(false);
+    } catch (error) {
+      console.error('Error al actualizar el nombre de la mascota:', error);
+      Alert.alert('No se pudo guardar', 'Ocurrió un problema al actualizar el nombre. Inténtalo de nuevo.');
+    } finally {
+      setIsSavingName(false);
+    }
+  };
+
   const onAccion = (nombre: string, accion: string | undefined, confirmado: boolean) => {
     if (!confirmado) {
       setUltimo(accion ? `Toca de nuevo: ${nombre} → ${accion}` : `${nombre} (decorativo)`);
@@ -270,6 +461,10 @@ export function Scene3DPocScreen() {
     }
     if (accion === 'deposiciones') {
       setIsDroppingVisible(true);
+      return;
+    }
+    if (accion === 'nombre') {
+      setIsNameEditVisible(true);
       return;
     }
     const navegar = accion ? NAVEGACION_POR_ACCION[accion] : undefined;
@@ -289,7 +484,11 @@ export function Scene3DPocScreen() {
       </View>
       <Text style={styles.label}>2 dedos: zoom · doble toque: acción</Text>
       <FilamentScene>
-        <Scene3DPocContent onAccion={onAccion} />
+        <Scene3DPocContent
+          onAccion={onAccion}
+          nombreMascota={activePet?.name ?? ''}
+          colorNombre={activePet?.colorNombre ?? COLOR_NOMBRE_DEFECTO}
+        />
       </FilamentScene>
       <Text style={styles.accion}>{ultimo}</Text>
       <DroppingFormModal
@@ -298,6 +497,14 @@ export function Scene3DPocScreen() {
         showPlaceField
         onClose={() => setIsDroppingVisible(false)}
         onSubmit={handleSaveDropping}
+      />
+      <PetNameFormModal
+        visible={isNameEditVisible}
+        initialName={activePet?.name ?? ''}
+        initialColor={activePet?.colorNombre ?? COLOR_NOMBRE_DEFECTO}
+        isSubmitting={isSavingName}
+        onClose={() => setIsNameEditVisible(false)}
+        onSubmit={handleSaveName}
       />
     </View>
   );
@@ -310,4 +517,13 @@ const styles = StyleSheet.create({
   label: { color: '#333', textAlign: 'center', padding: 8 },
   accion: { color: '#5E6A3B', fontWeight: '600', textAlign: 'center', padding: 12, fontSize: 16 },
   filamentView: { flex: 1 },
+  nombreOverlay: { position: 'absolute', justifyContent: 'center', alignItems: 'center' },
+  nombreTexto: { fontSize: 40, fontWeight: 'bold', textAlign: 'center' },
+  marcadorDebug: {
+    position: 'absolute',
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: 'magenta',
+  },
 });

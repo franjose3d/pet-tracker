@@ -12,6 +12,7 @@ interface PetRow {
   species: string | null;
   gender: string | null;
   goes_on_walks: boolean | null;
+  color_nombre: string | null;
 }
 
 const toPet = (row: PetRow): Pet =>
@@ -25,6 +26,7 @@ const toPet = (row: PetRow): Pet =>
     species: (row.species as PetSpecies) ?? undefined,
     gender: (row.gender as PetGender) ?? undefined,
     goesOnWalks: row.goes_on_walks ?? undefined,
+    colorNombre: row.color_nombre ?? undefined,
   });
 
 const toRow = (pet: Pet): PetRow => ({
@@ -37,6 +39,7 @@ const toRow = (pet: Pet): PetRow => ({
   species: pet.species ?? null,
   gender: pet.gender ?? null,
   goes_on_walks: pet.goesOnWalks,
+  color_nombre: pet.colorNombre,
 });
 
 /**

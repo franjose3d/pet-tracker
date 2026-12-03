@@ -14,6 +14,7 @@ import { WalkScreen } from './src/presentation/screens/WalkScreen';
 import { ProfileScreen } from './src/presentation/screens/ProfileScreen';
 import { PetEventScreen } from './src/presentation/screens/PetEventScreen';
 import { LoginScreen } from './src/presentation/screens/LoginScreen';
+import { Scene3DPocScreen } from './src/presentation/screens/Scene3DPocScreen';
 import { ProfileStackParamList } from './src/presentation/navigation/ProfileStackParamList';
 import { DependencyProvider, authService } from './src/presentation/context/DependencyContext';
 import { ActivePetProvider } from './src/presentation/context/ActivePetContext';
@@ -73,6 +74,8 @@ const MainNavigator: React.FC<MainNavigatorProps> = ({ onLogout }) => {
               iconName = 'footsteps';
             } else if (route.name === 'Profile') {
               iconName = 'paw';
+            } else if (route.name === 'Scene3DPoc') {
+              iconName = 'cube';
             }
 
             return <Ionicons name={iconName} size={size} color={color} />;
@@ -86,6 +89,12 @@ const MainNavigator: React.FC<MainNavigatorProps> = ({ onLogout }) => {
           name="Walk"
           component={WalkScreen}
           options={{ tabBarLabel: 'Paseo' }}
+        />
+        {/* TEMPORAL: pestaña de POC para validar el pipeline 3D (Fase 0). */}
+        <Tab.Screen
+          name="Scene3DPoc"
+          component={Scene3DPocScreen}
+          options={{ tabBarLabel: 'POC 3D' }}
         />
       </Tab.Navigator>
     </NavigationContainer>

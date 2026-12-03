@@ -12,7 +12,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDependencies } from '../context/DependencyContext';
@@ -33,11 +33,11 @@ import { WeightChart } from '../components/WeightChart';
 import { PetHistoryModal } from '../components/PetHistoryModal';
 import { SettingsScreen } from './SettingsScreen';
 import { ThemeColors, useTheme } from '../context/ThemeContext';
-import { ProfileStackParamList } from '../navigation/ProfileStackParamList';
+import { TabParamList } from '../navigation/TabParamList';
 
 type MetricsRangeDays = 7 | 30;
 
-type Props = NativeStackScreenProps<ProfileStackParamList, 'ProfileHome'> & {
+type Props = BottomTabScreenProps<TabParamList, 'Profile'> & {
   onLogout?: () => void;
 };
 
@@ -602,13 +602,13 @@ export const ProfileScreen: React.FC<Props> = ({ onLogout, navigation }) => {
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.quickActionBtn}
-                onPress={() => navigation.navigate('PetEvent', { type: 'feeding' })}
+                onPress={() => (navigation as any).navigate('PetEvent', { type: 'feeding' })}
               >
                 <Text style={styles.quickActionBtnText}>🍖 Comida</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.quickActionBtn}
-                onPress={() => navigation.navigate('PetEvent', { type: 'medication' })}
+                onPress={() => (navigation as any).navigate('PetEvent', { type: 'medication' })}
               >
                 <Text style={styles.quickActionBtnText}>💊 Medicina</Text>
               </TouchableOpacity>

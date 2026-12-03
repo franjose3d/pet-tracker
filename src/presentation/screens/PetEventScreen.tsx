@@ -17,9 +17,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDependencies } from '../context/DependencyContext';
 import { useActivePet } from '../context/ActivePetContext';
 import { ThemeColors, useTheme } from '../context/ThemeContext';
-import { ProfileStackParamList } from '../navigation/ProfileStackParamList';
+import { RootStackParamList } from '../navigation/RootStackParamList';
 
-type Props = NativeStackScreenProps<ProfileStackParamList, 'PetEvent'>;
+type Props = NativeStackScreenProps<RootStackParamList, 'PetEvent'>;
 
 const MEDICATION_REMINDER_PICKS: { label: string; days: number; hours: number }[] = [
   { label: '12 h', days: 0, hours: 12 },

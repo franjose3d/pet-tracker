@@ -15,89 +15,88 @@ import { ProfileScreen } from './src/presentation/screens/ProfileScreen';
 import { PetEventScreen } from './src/presentation/screens/PetEventScreen';
 import { LoginScreen } from './src/presentation/screens/LoginScreen';
 import { Scene3DPocScreen } from './src/presentation/screens/Scene3DPocScreen';
-import { ProfileStackParamList } from './src/presentation/navigation/ProfileStackParamList';
+import { RootStackParamList } from './src/presentation/navigation/RootStackParamList';
+import { TabParamList } from './src/presentation/navigation/TabParamList';
 import { DependencyProvider, authService } from './src/presentation/context/DependencyContext';
 import { ActivePetProvider } from './src/presentation/context/ActivePetContext';
 import { ThemeProvider, useTheme } from './src/presentation/context/ThemeContext';
 import { User } from './src/domain/entities/User';
 
-const Tab = createBottomTabNavigator();
-const ProfileStack = createNativeStackNavigator<ProfileStackParamList>();
+const Tab = createBottomTabNavigator<TabParamList>();
+const RootStack = createNativeStackNavigator<RootStackParamList>();
 
 interface MainNavigatorProps {
   onLogout: () => void;
 }
 
-// Pila anidada dentro de la pestaña Perfil: permite abrir el registro de
-// comida/medicina como una pantalla propia (con su propio header y botón de
-// volver) en vez de un modal, sin tocar la navegación por pestañas de abajo.
-const ProfileStackNavigator: React.FC<{ onLogout: () => void }> = ({
-  onLogout,
-}) => (
-  <ProfileStack.Navigator screenOptions={{ headerShown: false }}>
-    <ProfileStack.Screen name="ProfileHome">
-      {(props) => <ProfileScreen {...props} onLogout={onLogout} />}
-    </ProfileStack.Screen>
-    <ProfileStack.Screen name="PetEvent" component={PetEventScreen} />
-  </ProfileStack.Navigator>
+// Stack raíz, por encima de las pestañas: PetEvent se abre aquí (no dentro de
+// la pestaña Perfil) para poder abrirse desde cualquier pestaña y volver
+// siempre a la que estaba activa, en vez de forzar el cambio a "Profile".
+const MainNavigator: React.FC<MainNavigatorProps> = ({ onLogout }) => (
+  <NavigationContainer>
+    <RootStack.Navigator screenOptions={{ headerShown: false }}>
+      <RootStack.Screen name="Tabs">
+        {() => <TabNavigator onLogout={onLogout} />}
+      </RootStack.Screen>
+      <RootStack.Screen name="PetEvent" component={PetEventScreen} />
+    </RootStack.Navigator>
+  </NavigationContainer>
 );
 
-const MainNavigator: React.FC<MainNavigatorProps> = ({ onLogout }) => {
+const TabNavigator: React.FC<MainNavigatorProps> = ({ onLogout }) => {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
 
   return (
-    <NavigationContainer>
-      <Tab.Navigator
-        initialRouteName="Profile"
-        screenOptions={({ route }) => ({
-          headerShown: false,
-          tabBarActiveTintColor: colors.primary,
-          tabBarInactiveTintColor: colors.textMuted,
-          tabBarStyle: {
-            height: 60 + insets.bottom,
-            paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
-            paddingTop: 8,
-            backgroundColor: colors.surface,
-            borderTopWidth: 1,
-            borderTopColor: colors.border,
-            elevation: 8,
-          },
-          tabBarLabelStyle: {
-            fontSize: 12,
-            fontWeight: '600',
-          },
-          tabBarIcon: ({ color, size }) => {
-            let iconName: keyof typeof Ionicons.glyphMap = 'footsteps';
+    <Tab.Navigator
+      initialRouteName="Profile"
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
+        tabBarStyle: {
+          height: 60 + insets.bottom,
+          paddingBottom: insets.bottom > 0 ? insets.bottom : 8,
+          paddingTop: 8,
+          backgroundColor: colors.surface,
+          borderTopWidth: 1,
+          borderTopColor: colors.border,
+          elevation: 8,
+        },
+        tabBarLabelStyle: {
+          fontSize: 12,
+          fontWeight: '600',
+        },
+        tabBarIcon: ({ color, size }) => {
+          let iconName: keyof typeof Ionicons.glyphMap = 'footsteps';
 
-            if (route.name === 'Walk') {
-              iconName = 'footsteps';
-            } else if (route.name === 'Profile') {
-              iconName = 'paw';
-            } else if (route.name === 'Scene3DPoc') {
-              iconName = 'cube';
-            }
+          if (route.name === 'Walk') {
+            iconName = 'footsteps';
+          } else if (route.name === 'Profile') {
+            iconName = 'paw';
+          } else if (route.name === 'Scene3DPoc') {
+            iconName = 'cube';
+          }
 
-            return <Ionicons name={iconName} size={size} color={color} />;
-          },
-        })}
-      >
-        <Tab.Screen name="Profile" options={{ tabBarLabel: 'Perfil' }}>
-          {() => <ProfileStackNavigator onLogout={onLogout} />}
-        </Tab.Screen>
-        <Tab.Screen
-          name="Walk"
-          component={WalkScreen}
-          options={{ tabBarLabel: 'Paseo' }}
-        />
-        {/* TEMPORAL: pestaña de POC para validar el pipeline 3D (Fase 0). */}
-        <Tab.Screen
-          name="Scene3DPoc"
-          component={Scene3DPocScreen}
-          options={{ tabBarLabel: 'POC 3D' }}
-        />
-      </Tab.Navigator>
-    </NavigationContainer>
+          return <Ionicons name={iconName} size={size} color={color} />;
+        },
+      })}
+    >
+      <Tab.Screen name="Profile" options={{ tabBarLabel: 'Perfil' }}>
+        {(props) => <ProfileScreen {...props} onLogout={onLogout} />}
+      </Tab.Screen>
+      <Tab.Screen
+        name="Walk"
+        component={WalkScreen}
+        options={{ tabBarLabel: 'Paseo' }}
+      />
+      {/* TEMPORAL: pestaña de POC para validar el pipeline 3D (Fase 0). */}
+      <Tab.Screen
+        name="Scene3DPoc"
+        component={Scene3DPocScreen}
+        options={{ tabBarLabel: 'POC 3D' }}
+      />
+    </Tab.Navigator>
   );
 };
 

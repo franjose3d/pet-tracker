@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "nota": "Texturas neutras (grises) para combinar con baseColorFactor: el color elegido tiñe la textura. Todas las texturas de pared/suelo deben usar el mismo tamaño de baldosa porque el escalado lo marca el material (KHR_texture_transform), no la imagen.",
+  "colorspace": "sRGB",
+  "aplicacion": "changeMaterialTextureMap(entity, material, buffer, 'sRGB') en worklet; el color (baseColorFactor) se conserva al cambiar de textura",
+  "grupos": {
+    "habitacion_paredes": {
+      "materiales": [
+        "Pared_Fondo_mat",
+        "Pared_Izq_mat",
+        "Pared_Der_mat"
+      ],
+      "textura_defecto": "papel"
+    },
+    "habitacion_suelo": {
+      "materiales": [
+        "Suelo_mat"
+      ],
+      "textura_defecto": "papel"
+    }
+  },
+  "texturas": [
+    {
+      "id": "liso",
+      "nombre": "Liso",
+      "archivo": "liso.png",
+      "tamano_px": [
+        4,
+        4
+      ],
+      "grupos": [
+        "habitacion_paredes",
+        "habitacion_suelo"
+      ],
+      "precio_puntos": 0,
+      "nota": "Blanco puro; el color elegido se ve tal cual"
+    },
+    {
+      "id": "papel",
+      "nombre": "Papel",
+      "archivo": "papel.jpg",
+      "tamano_px": [
+        590,
+        589
+      ],
+      "grupos": [
+        "habitacion_paredes",
+        "habitacion_suelo"
+      ],
+      "precio_puntos": 0,
+      "nota": "Empapelado original en gris neutro; es la textura que ya trae el glb por defecto"
+    }
+  ]
+}

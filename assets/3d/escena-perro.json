@@ -1,7 +1,7 @@
 {
  "archivo": "escena-perro.glb",
  "especie": "perro",
- "version": 8,
+ "version": 9,
  "unidades": "metros",
  "eje_arriba": "+Y (glTF)",
  "origen_objetos": "base centrada de cada objeto",
@@ -45,7 +45,8 @@
    "triangulos": 32,
    "vertices": 18,
    "editable": "color",
-   "cambiable": "alfombra"
+   "cambiable": "alfombra",
+   "tinte": "tenible"
   },
   {
    "nodo": "Arenero",
@@ -65,7 +66,8 @@
    ],
    "triangulos": 11780,
    "vertices": 5892,
-   "editable": "color"
+   "editable": "color",
+   "tinte": "multiplicativo"
   },
   {
    "nodo": "Botiquin",
@@ -85,7 +87,8 @@
    ],
    "triangulos": 3610,
    "vertices": 1805,
-   "editable": "color"
+   "editable": "color",
+   "tinte": "multiplicativo"
   },
   {
    "nodo": "Cama",
@@ -106,7 +109,8 @@
    "triangulos": 11020,
    "vertices": 5512,
    "editable": "color",
-   "cambiable": "cama"
+   "cambiable": "cama",
+   "tinte": "tenible"
   },
   {
    "nodo": "Cartilla",
@@ -126,7 +130,8 @@
    ],
    "triangulos": 2272,
    "vertices": 1138,
-   "editable": "color"
+   "editable": "color",
+   "tinte": "multiplicativo"
   },
   {
    "nodo": "Correa",
@@ -146,7 +151,8 @@
    ],
    "triangulos": 1226,
    "vertices": 609,
-   "editable": "color"
+   "editable": "color",
+   "tinte": "multiplicativo"
   },
   {
    "nodo": "Hit_Botiquin",
@@ -224,7 +230,8 @@
    "triangulos": 924,
    "vertices": 497,
    "editable": "color",
-   "cambiable": "mueble"
+   "cambiable": "mueble",
+   "tinte": "tenible"
   },
   {
    "nodo": "Plato",
@@ -244,7 +251,8 @@
    ],
    "triangulos": 561,
    "vertices": 288,
-   "editable": "color"
+   "editable": "color",
+   "tinte": "tenible"
   },
   {
    "nodo": "Cuadro",
@@ -265,7 +273,8 @@
    "triangulos": 24,
    "vertices": 16,
    "editable": "color_marco",
-   "uv_panel": true
+   "uv_panel": true,
+   "tinte": "plano (solo Cuadro_marco)"
   },
   {
    "nodo": "Anchor_Nombre",
@@ -307,7 +316,8 @@
    "vertices": 87,
    "editable": "color",
    "cambiable": "mueble",
-   "grupo_color": "Mueble"
+   "grupo_color": "Mueble",
+   "tinte": "tenible"
   },
   {
    "nodo": "Habitacion_Suelo",
@@ -328,7 +338,8 @@
     0.01
    ],
    "triangulos": 6,
-   "vertices": 8
+   "vertices": 8,
+   "tinte": "tenible"
   },
   {
    "nodo": "Pared_Fondo",
@@ -349,7 +360,8 @@
     1.222
    ],
    "triangulos": 6,
-   "vertices": 8
+   "vertices": 8,
+   "tinte": "tenible"
   },
   {
    "nodo": "Pared_Izq",
@@ -370,7 +382,8 @@
     1.222
    ],
    "triangulos": 8,
-   "vertices": 8
+   "vertices": 8,
+   "tinte": "tenible"
   },
   {
    "nodo": "Pared_Der",
@@ -391,7 +404,8 @@
     1.222
    ],
    "triangulos": 8,
-   "vertices": 8
+   "vertices": 8,
+   "tinte": "tenible"
   },
   {
    "nodo": "Slot_Juguete_1",
@@ -524,7 +538,134 @@
     "#B9A2D8",
     "#D98C8C",
     "#C8B6A0"
-   ]
+   ],
+   "modo": "Dos tipos de nodo. 'tenible': su textura base se exportó NEUTRA (gris claro con el relieve original) y baseColorFactor ya trae el color por defecto, de modo que al elegir un color X la app pone baseColorFactor = sRGB→lineal(X) y el resultado es ese color de verdad (incluido blanco y colores claros). 'multiplicativo': conserva su textura de color original y el color elegido actúa como filtro (no aclara): Botiquin, Arenero, Correa y Cartilla. 'plano': Cuadro_marco, color sólido en baseColorFactor.",
+   "restablecer": "Restablecer = volver al color_defecto_lineal de cada material (materiales_tenibles). El blanco #FFFFFF ya NO significa 'original': significa blanco.",
+   "nodos_tenibles": {
+    "Cama": [
+     "Cama_mat"
+    ],
+    "Mueble": [
+     "Mueble_mat",
+     "Mueble_mat2"
+    ],
+    "Mueble_Lateral": [
+     "Mueble_mat",
+     "Mueble_mat2"
+    ],
+    "Plato": [
+     "Plato_mat"
+    ],
+    "Alfombra": [
+     "Alfombra_mat"
+    ],
+    "Habitacion_Suelo": [
+     "Suelo_mat"
+    ],
+    "Pared_Fondo": [
+     "Pared_Fondo_mat"
+    ],
+    "Pared_Izq": [
+     "Pared_Izq_mat"
+    ],
+    "Pared_Der": [
+     "Pared_Der_mat"
+    ]
+   },
+   "materiales_tenibles": {
+    "Cama_mat": {
+     "color_defecto_lineal": [
+      0.8617,
+      0.7251,
+      0.5006,
+      1.0
+     ],
+     "color_aspecto_original_hex": "#CEBEA1"
+    },
+    "Alfombra_mat": {
+     "color_defecto_lineal": [
+      1.0,
+      0.7459,
+      0.609,
+      1.0
+     ],
+     "color_aspecto_original_hex": "#E9A493"
+    },
+    "Mueble_mat": {
+     "color_defecto_lineal": [
+      0.1625,
+      0.2089,
+      0.0633,
+      1.0
+     ],
+     "color_aspecto_original_hex": "#5D693A"
+    },
+    "Mueble_mat2": {
+     "color_defecto_lineal": [
+      0.5384,
+      0.5356,
+      0.5128,
+      1.0
+     ],
+     "color_aspecto_original_hex": "#9C9C98"
+    },
+    "Plato_mat": {
+     "color_defecto_lineal": [
+      0.1625,
+      0.2089,
+      0.0633,
+      1.0
+     ],
+     "color_aspecto_original_hex": "#5D693A"
+    },
+    "Suelo_mat": {
+     "color_defecto_lineal": [
+      0.9352,
+      0.818,
+      0.7346,
+      1.0
+     ],
+     "color_aspecto_original_hex": "#D0C3B9"
+    },
+    "Pared_Fondo_mat": {
+     "color_defecto_lineal": [
+      0.9352,
+      0.818,
+      0.7346,
+      1.0
+     ],
+     "color_aspecto_original_hex": "#D0C3B9"
+    },
+    "Pared_Izq_mat": {
+     "color_defecto_lineal": [
+      0.9352,
+      0.818,
+      0.7346,
+      1.0
+     ],
+     "color_aspecto_original_hex": "#D0C3B9"
+    },
+    "Pared_Der_mat": {
+     "color_defecto_lineal": [
+      0.9352,
+      0.818,
+      0.7346,
+      1.0
+     ],
+     "color_aspecto_original_hex": "#D0C3B9"
+    }
+   },
+   "nodos_multiplicativos": [
+    "Botiquin",
+    "Arenero",
+    "Correa",
+    "Cartilla"
+   ],
+   "nodos_planos": {
+    "Cuadro": [
+     "Cuadro_marco"
+    ]
+   }
   },
   "cambiar_accesorio": {
    "slots": {

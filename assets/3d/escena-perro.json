@@ -1,7 +1,7 @@
 {
  "archivo": "escena-perro.glb",
  "especie": "perro",
- "version": 5,
+ "version": 6,
  "unidades": "metros",
  "eje_arriba": "+Y (glTF)",
  "origen_objetos": "base centrada de cada objeto",
@@ -21,7 +21,8 @@
   "Al tocar un nodo sin accion, subir por los padres hasta encontrar una.",
   "Mueble y Alfombra son decorativos (sin accion).",
   "Las acciones 'deposiciones' e 'historial' pueden no existir aún en la app: comprobar y añadir el tipo de evento si falta.",
-  "Cuadro es el cartel colgado; su accion es 'nombre'. El texto NO está en el glb: la app dibuja el nombre de la mascota (React Native) sobre el nodo Anchor_Nombre proyectando su posición a pantalla."
+  "Cuadro es el cartel colgado; su accion es 'nombre'. El texto NO está en el glb: la app dibuja el nombre de la mascota (React Native) sobre el nodo Anchor_Nombre proyectando su posición a pantalla.",
+  "Mueble_Lateral es la cara del Mueble pegada a la Correa, separada en su propio nodo con accion 'paseo' para que tocar ese lateral o la correa abra lo mismo. El resto del Mueble sigue sin accion."
  ],
  "texturas": "JPEG; 1024 px (Cama, Arenero, Mueble, Plato) y 512 px (Botiquin, Cartilla, Correa, Alfombra)",
  "objetos": [
@@ -212,7 +213,7 @@
     0.31,
     0.837
    ],
-   "triangulos": 1003,
+   "triangulos": 924,
    "vertices": 497
   },
   {
@@ -272,6 +273,25 @@
    ],
    "triangulos": 0,
    "vertices": 0
+  },
+  {
+   "nodo": "Mueble_Lateral",
+   "accion": "paseo",
+   "interactivo": true,
+   "zona_toque": false,
+   "padre": null,
+   "posicion_m": [
+    0.485,
+    -0.427,
+    0.006
+   ],
+   "medidas_m": [
+    0.231,
+    0.03,
+    0.825
+   ],
+   "triangulos": 79,
+   "vertices": 87
   }
  ],
  "estilo": "Opción 4: mueble/comedero verde oliva, arenero original (paredes oscuras + césped), alfombra salmón con huesos blancos, cama crema con almohadillas marrones, correa naranja; fondo gris claro Cuadro colgado con marco marrón y panel crema, sin texto (lo pone la app).",

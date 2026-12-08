@@ -13,6 +13,11 @@ const FONDO = '#EDE6D1';
 const FONT_SIZE_MAX = 300;
 const FONT_SIZE_MIN = 24;
 const MAX_CARACTERES = 12;
+// 'System' no es una familia real en el FontMgr de Skia en Android (es una
+// convención de RN/iOS); matchFamilyStyle('System', ...) no encontraba nada
+// y el texto se dibujaba sin glifos, sin avisar. 'sans-serif' sí es una
+// familia real del sistema en Android.
+const FAMILIA_FUENTE = 'sans-serif';
 
 let contadorArchivos = 0;
 
@@ -33,11 +38,11 @@ export function pintarPanelNombre(nombre: string, colorHex: string): File {
   const anchoDisponible = ANCHO_PX - MARGEN_PX * 2;
 
   let fontSize = FONT_SIZE_MAX;
-  let font = matchFont({ fontFamily: 'System', fontWeight: 'bold', fontSize });
+  let font = matchFont({ fontFamily: FAMILIA_FUENTE, fontWeight: 'bold', fontSize });
   let anchoTexto = font.measureText(texto).width;
   if (anchoTexto > anchoDisponible) {
     fontSize = Math.max(FONT_SIZE_MIN, fontSize * (anchoDisponible / anchoTexto));
-    font = matchFont({ fontFamily: 'System', fontWeight: 'bold', fontSize });
+    font = matchFont({ fontFamily: FAMILIA_FUENTE, fontWeight: 'bold', fontSize });
     anchoTexto = font.measureText(texto).width;
   }
 

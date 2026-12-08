@@ -17,6 +17,7 @@ import {
   useBuffer,
   useFilamentContext,
   useModel,
+  useWorkletEffect,
 } from 'react-native-filament';
 import { DroppingFormModal, DroppingFormValues } from '../components/DroppingFormModal';
 import { PetNameFormModal, PetNameFormValues } from '../components/PetNameFormModal';
@@ -125,10 +126,14 @@ function Scene3DPocContent({
   onAccion,
   nombreMascota,
   colorNombre,
+  nombreListo,
 }: {
   onAccion: (nombre: string, accion: string | undefined, confirmado: boolean) => void;
   nombreMascota: string;
   colorNombre: string;
+  // Evita pintar primero con el '' por defecto (mientras useActivePet carga)
+  // y enseguida con el nombre real: solo se pinta cuando ya hay mascota cargada.
+  nombreListo: boolean;
 }) {
   // useModel() devuelve un objeto nuevo en cada render aunque su contenido
   // (asset/rootEntity/boundingBox) sea estable; de ahí el parpadeo: cualquier
@@ -248,6 +253,7 @@ function Scene3DPocContent({
   const [texturaUri, setTexturaUri] = useState<string | undefined>(undefined);
   const archivoActualRef = useRef<File | null>(null);
   useEffect(() => {
+    if (!nombreListo) return;
     try {
       const archivo = pintarPanelNombre(nombreMascota, colorNombre);
       archivoActualRef.current?.delete();
@@ -256,7 +262,7 @@ function Scene3DPocContent({
     } catch (error) {
       console.warn('[POC3D] Error al pintar el nombre en el cuadro:', error);
     }
-  }, [nombreMascota, colorNombre]);
+  }, [nombreMascota, colorNombre, nombreListo]);
   useEffect(() => {
     return () => {
       archivoActualRef.current?.delete();
@@ -361,20 +367,23 @@ function Scene3DPocContent({
 // haya o no textura todavía, nunca condicionalmente dentro de otro hook.
 function PanelNombreTextura({ entity, uri }: { entity: Entity; uri: string }) {
   const { renderableManager } = useFilamentContext();
-  // releaseOnUnmount: false porque el buffer se libera a mano justo después
-  // de aplicarlo (ver abajo); si no, useBuffer también lo liberaría al
-  // cambiar `uri` o desmontar y duplicaría el release (mismo bug que
-  // "FilamentBuffer has already been manually released" investigado antes).
-  const buffer = useBuffer({ source: { uri }, releaseOnUnmount: false });
-  // Evita aplicar/liberar el mismo buffer dos veces si este efecto se
-  // relanza (p.ej. Fast Refresh) sin que `buffer` haya cambiado de verdad.
-  const aplicadoRef = useRef<typeof buffer>(undefined);
-  useEffect(() => {
-    if (buffer == null || aplicadoRef.current === buffer) return;
-    aplicadoRef.current = buffer;
+  // El motor Filament (RenderableManager) solo se puede tocar desde su propio
+  // hilo: changeMaterialTextureMap tiene que ir en un worklet (useWorkletEffect),
+  // igual que TextureModifier en react-native-filament/src/react/EntitySelector.tsx.
+  // Llamarlo desde un useEffect normal (hilo JS) aborta la app (visto en el
+  // tombstone nativo: utils::TPanic<PreconditionPanic>::panic).
+  // releaseOnUnmount vuelve a su valor por defecto (true): no liberamos a mano
+  // justo después de aplicar la textura porque el decodificado en el motor
+  // (ver RNFRenderableManagerImpl.cpp: createTextureFromBuffer/
+  // startUpdateResourceLoading) puede seguir leyendo el buffer después de que
+  // changeMaterialTextureMap vuelva; useBuffer lo libera él mismo cuando `uri`
+  // cambia o el componente se desmonta, igual que hace el TextureModifier oficial.
+  const buffer = useBuffer({ source: { uri } });
+  useWorkletEffect(() => {
+    'worklet';
+    if (buffer == null) return;
     renderableManager.changeMaterialTextureMap(entity, MATERIAL_PANEL_CUADRO, buffer, 'sRGB');
-    buffer.release();
-  }, [buffer, renderableManager, entity]);
+  });
   return null;
 }
 
@@ -397,7 +406,7 @@ export function Scene3DPocScreen() {
   const [ultimo, setUltimo] = useState('Toca un objeto');
   const { recordDroppingUseCase, gpsService, checkIntestinalHealthAlertUseCase, updatePetUseCase } =
     useDependencies();
-  const { activePet, refreshPets } = useActivePet();
+  const { activePet, isLoading: cargandoPet, refreshPets } = useActivePet();
   const [isDroppingVisible, setIsDroppingVisible] = useState(false);
   const [isSavingDropping, setIsSavingDropping] = useState(false);
   const [isNameEditVisible, setIsNameEditVisible] = useState(false);
@@ -496,6 +505,7 @@ export function Scene3DPocScreen() {
           onAccion={onAccion}
           nombreMascota={activePet?.name ?? ''}
           colorNombre={activePet?.colorNombre ?? COLOR_NOMBRE_DEFECTO}
+          nombreListo={!cargandoPet && activePet != null}
         />
       </FilamentScene>
       <Text style={styles.accion}>{ultimo}</Text>

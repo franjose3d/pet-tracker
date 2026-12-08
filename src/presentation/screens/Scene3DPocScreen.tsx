@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, PanResponder, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useSharedValue } from 'react-native-worklets-core';
@@ -778,12 +778,46 @@ export function Scene3DPocScreen() {
       .catch((error) => console.warn('[POC3D] No se pudo cargar la personalización guardada:', error));
   }, [activePet?.id]);
 
+  // Sale de Colores/Texturas/Cambiar y cierra cualquier panel abierto: al
+  // dejar de editar (botón otra vez, 10s sin tocar nada, o salir de la
+  // pantalla) no se queda pegado en el modo, hay que volver a pulsar el
+  // botón para seguir editando.
+  const salirModoEdicion = useCallback(() => {
+    setModo('normal');
+    setGrupoColorActivo(null);
+    setGrupoTexturaActivo(null);
+    setSlotCambiarActivo(null);
+  }, []);
+
   const alternarModo = (nuevo: 'colores' | 'texturas' | 'cambiar') => {
-    setModo((actual) => (actual === nuevo ? 'normal' : nuevo));
+    if (modo === nuevo) {
+      salirModoEdicion();
+      return;
+    }
+    setModo(nuevo);
     setGrupoColorActivo(null);
     setGrupoTexturaActivo(null);
     setSlotCambiarActivo(null);
   };
+
+  // 10s sin ninguna interacción (cambiar de panel, elegir color/textura,
+  // restablecer...) y se sale solo del modo de edición. Cualquier cambio en
+  // estas dependencias reinicia la cuenta; si el modo ya es "normal" no hay
+  // temporizador que armar.
+  useEffect(() => {
+    if (modo === 'normal') return;
+    const temporizador = setTimeout(salirModoEdicion, 10_000);
+    return () => clearTimeout(temporizador);
+  }, [modo, grupoColorActivo, grupoTexturaActivo, slotCambiarActivo, coloresMascota, texturasMascota, salirModoEdicion]);
+
+  // Al salir de la pantalla (otra pestaña, p.ej. Paseo) sin haber pulsado el
+  // botón de nuevo, también se sale del modo de edición; si no, al volver a
+  // POC 3D se seguía en Colores/Texturas/Cambiar sin ningún aviso visible.
+  useFocusEffect(
+    useCallback(() => {
+      return () => salirModoEdicion();
+    }, [salirModoEdicion])
+  );
 
   const onSeleccionEspecial = useCallback(
     (id: string | null, nombreNodo: string) => {

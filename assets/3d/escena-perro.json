@@ -1,7 +1,7 @@
 {
  "archivo": "escena-perro.glb",
  "especie": "perro",
- "version": 6,
+ "version": 8,
  "unidades": "metros",
  "eje_arriba": "+Y (glTF)",
  "origen_objetos": "base centrada de cada objeto",
@@ -21,8 +21,8 @@
   "Al tocar un nodo sin accion, subir por los padres hasta encontrar una.",
   "Mueble y Alfombra son decorativos (sin accion).",
   "Las acciones 'deposiciones' e 'historial' pueden no existir aún en la app: comprobar y añadir el tipo de evento si falta.",
-  "Cuadro es el cartel colgado; su accion es 'nombre'. El texto NO está en el glb: la app dibuja el nombre de la mascota (React Native) sobre el nodo Anchor_Nombre proyectando su posición a pantalla.",
-  "Mueble_Lateral es la cara del Mueble pegada a la Correa, separada en su propio nodo con accion 'paseo' para que tocar ese lateral o la correa abra lo mismo. El resto del Mueble sigue sin accion."
+  "Mueble_Lateral es la cara del Mueble pegada a la Correa, separada en su propio nodo con accion 'paseo' para que tocar ese lateral o la correa abra lo mismo. El resto del Mueble sigue sin accion.",
+  "Cuadro es el cartel colgado; su accion es 'nombre'. El nombre de la mascota se PINTA UNA VEZ como textura en el material Cuadro_panel (cara frontal del panel, UV 0..1) cuando cambia el nombre o el color; no hay overlay ni cálculo por fotograma."
  ],
  "texturas": "JPEG; 1024 px (Cama, Arenero, Mueble, Plato) y 512 px (Botiquin, Cartilla, Correa, Alfombra)",
  "objetos": [
@@ -43,7 +43,9 @@
     0.006
    ],
    "triangulos": 32,
-   "vertices": 18
+   "vertices": 18,
+   "editable": "color",
+   "cambiable": "alfombra"
   },
   {
    "nodo": "Arenero",
@@ -62,7 +64,8 @@
     0.263
    ],
    "triangulos": 11780,
-   "vertices": 5892
+   "vertices": 5892,
+   "editable": "color"
   },
   {
    "nodo": "Botiquin",
@@ -81,7 +84,8 @@
     0.123
    ],
    "triangulos": 3610,
-   "vertices": 1805
+   "vertices": 1805,
+   "editable": "color"
   },
   {
    "nodo": "Cama",
@@ -100,7 +104,9 @@
     0.241
    ],
    "triangulos": 11020,
-   "vertices": 5512
+   "vertices": 5512,
+   "editable": "color",
+   "cambiable": "cama"
   },
   {
    "nodo": "Cartilla",
@@ -119,7 +125,8 @@
     0.12
    ],
    "triangulos": 2272,
-   "vertices": 1138
+   "vertices": 1138,
+   "editable": "color"
   },
   {
    "nodo": "Correa",
@@ -138,7 +145,8 @@
     0.461
    ],
    "triangulos": 1226,
-   "vertices": 609
+   "vertices": 609,
+   "editable": "color"
   },
   {
    "nodo": "Hit_Botiquin",
@@ -214,7 +222,9 @@
     0.837
    ],
    "triangulos": 924,
-   "vertices": 497
+   "vertices": 497,
+   "editable": "color",
+   "cambiable": "mueble"
   },
   {
    "nodo": "Plato",
@@ -233,7 +243,8 @@
     0.148
    ],
    "triangulos": 561,
-   "vertices": 288
+   "vertices": 288,
+   "editable": "color"
   },
   {
    "nodo": "Cuadro",
@@ -252,7 +263,9 @@
     0.2
    ],
    "triangulos": 24,
-   "vertices": 16
+   "vertices": 16,
+   "editable": "color_marco",
+   "uv_panel": true
   },
   {
    "nodo": "Anchor_Nombre",
@@ -291,7 +304,154 @@
     0.825
    ],
    "triangulos": 79,
-   "vertices": 87
+   "vertices": 87,
+   "editable": "color",
+   "cambiable": "mueble",
+   "grupo_color": "Mueble"
+  },
+  {
+   "nodo": "Habitacion_Suelo",
+   "accion": null,
+   "interactivo": false,
+   "zona_toque": false,
+   "padre": null,
+   "editable": "color",
+   "grupo": "habitacion",
+   "posicion_m": [
+    0,
+    0,
+    0
+   ],
+   "medidas_m": [
+    1.271,
+    1.277,
+    0.01
+   ],
+   "triangulos": 6,
+   "vertices": 8
+  },
+  {
+   "nodo": "Pared_Fondo",
+   "accion": null,
+   "interactivo": false,
+   "zona_toque": false,
+   "padre": null,
+   "editable": "color",
+   "grupo": "habitacion",
+   "posicion_m": [
+    0,
+    0,
+    0
+   ],
+   "medidas_m": [
+    0.01,
+    1.277,
+    1.222
+   ],
+   "triangulos": 6,
+   "vertices": 8
+  },
+  {
+   "nodo": "Pared_Izq",
+   "accion": null,
+   "interactivo": false,
+   "zona_toque": false,
+   "padre": null,
+   "editable": "color",
+   "grupo": "habitacion",
+   "posicion_m": [
+    0,
+    0,
+    0
+   ],
+   "medidas_m": [
+    1.271,
+    0.01,
+    1.222
+   ],
+   "triangulos": 8,
+   "vertices": 8
+  },
+  {
+   "nodo": "Pared_Der",
+   "accion": null,
+   "interactivo": false,
+   "zona_toque": false,
+   "padre": null,
+   "editable": "color",
+   "grupo": "habitacion",
+   "posicion_m": [
+    0,
+    0,
+    0
+   ],
+   "medidas_m": [
+    1.271,
+    0.01,
+    1.222
+   ],
+   "triangulos": 8,
+   "vertices": 8
+  },
+  {
+   "nodo": "Slot_Juguete_1",
+   "accion": null,
+   "interactivo": false,
+   "zona_toque": false,
+   "padre": null,
+   "tipo": "slot de juguete (empty, sin malla)",
+   "posicion_m": [
+    -0.42,
+    0.42,
+    0.006
+   ],
+   "medidas_m": [
+    0,
+    0,
+    0
+   ],
+   "triangulos": 0,
+   "vertices": 0
+  },
+  {
+   "nodo": "Slot_Juguete_2",
+   "accion": null,
+   "interactivo": false,
+   "zona_toque": false,
+   "padre": null,
+   "tipo": "slot de juguete (empty, sin malla)",
+   "posicion_m": [
+    -0.42,
+    -0.4,
+    0.006
+   ],
+   "medidas_m": [
+    0,
+    0,
+    0
+   ],
+   "triangulos": 0,
+   "vertices": 0
+  },
+  {
+   "nodo": "Slot_Juguete_3",
+   "accion": null,
+   "interactivo": false,
+   "zona_toque": false,
+   "padre": null,
+   "tipo": "slot de juguete (empty, sin malla)",
+   "posicion_m": [
+    0.0,
+    -0.45,
+    0.006
+   ],
+   "medidas_m": [
+    0,
+    0,
+    0
+   ],
+   "triangulos": 0,
+   "vertices": 0
   }
  ],
  "estilo": "Opción 4: mueble/comedero verde oliva, arenero original (paredes oscuras + césped), alfombra salmón con huesos blancos, cama crema con almohadillas marrones, correa naranja; fondo gris claro Cuadro colgado con marco marrón y panel crema, sin texto (lo pone la app).",
@@ -311,19 +471,18 @@
   "nota": "vista frontal fija con balanceo suave; sin órbita ni paneo"
  },
  "nombre_mascota": {
-  "nodo_ancla": "Anchor_Nombre",
+  "enfoque": "textura en el panel (no overlay)",
   "nodo_cartel": "Cuadro",
-  "ancla_mundo_m_gltf": [
-   0.587,
-   0.712,
-   -0.249
-  ],
-  "orientacion": "el frente del cartel mira hacia -X (glTF); la cámara de la app está en ese lado",
-  "area_texto_m": {
-   "ancho": 0.3,
-   "alto": 0.16
+  "nodo_ancla": "Anchor_Nombre (solo referencia; no se usa para proyectar)",
+  "material_panel": "Cuadro_panel (baseColorTexture marcador crema de 256x137, sustituir en tiempo de ejecución)",
+  "textura": {
+   "ancho_px": 1024,
+   "alto_px": 546,
+   "relacion": "0.30 m x 0.16 m = 1.875",
+   "fondo": "#EDE6D1 (crema)",
+   "margen_px": 48
   },
-  "color_panel": "#EDE6D1 (crema)",
+  "uv": "la cara frontal del panel usa UV 0..1: u crece hacia la derecha vista desde la cámara (hacia -Y), v hacia arriba; en glTF el origen de la imagen es arriba-izquierda, así que la imagen se ve derecha tal cual",
   "max_caracteres_recomendado": 12,
   "paleta_colores_sugerida": [
    "#333333",
@@ -335,5 +494,58 @@
    "#E0A100",
    "#E07A1F"
   ]
+ },
+ "habitacion": {
+  "descripcion": "Habitación abierta (frente -X abierto, sin techo): suelo y tres paredes, cada una con su material propio para poder recolorearse.",
+  "piezas": {
+   "suelo": "Habitacion_Suelo",
+   "pared_fondo": "Pared_Fondo",
+   "pared_izq": "Pared_Izq",
+   "pared_der": "Pared_Der"
+  },
+  "materiales": {
+   "Habitacion_Suelo": "Suelo_mat",
+   "Pared_Fondo": "Pared_Fondo_mat",
+   "Pared_Izq": "Pared_Izq_mat",
+   "Pared_Der": "Pared_Der_mat"
+  },
+  "nota": "Usan una textura de papel pintado con KHR_texture_transform (mosaico). Para cambiar solo el color, multiplicar baseColorFactor; para cambiar el papel habría que sustituir la textura (comprobar si la librería lo permite)."
+ },
+ "personalizacion": {
+  "colores": {
+   "regla": "Cada nodo con extras.editable == 'color' tiene material propio; cambiar su baseColorFactor (tinte) en la instancia de material del nodo. 'color_marco' en Cuadro = solo el material Cuadro_marco.",
+   "grupos": "Mueble y Mueble_Lateral comparten materiales (Mueble_mat, Mueble_mat2): al recolorear uno cambia el otro. Plato tiene material propio (Plato_mat).",
+   "paleta_sugerida": [
+    "#FFFFFF",
+    "#F2B5A0",
+    "#F5D76E",
+    "#9FD3A1",
+    "#8DC3E8",
+    "#B9A2D8",
+    "#D98C8C",
+    "#C8B6A0"
+   ]
+  },
+  "cambiar_accesorio": {
+   "slots": {
+    "cama": "Cama",
+    "mueble": [
+     "Mueble",
+     "Mueble_Lateral"
+    ],
+    "alfombra": "Alfombra"
+   },
+   "idea": "Cada categoría (camas, muebles, alfombras) tendrá un catálogo de .glb independientes con el mismo origen (base centrada) y huella parecida. 'Cambiar' sustituye el nodo del slot por el modelo elegido y conserva posición y color.",
+   "pendiente": "Los modelos alternativos y la tienda con puntos aún no existen."
+  },
+  "juguetes": {
+   "slots": [
+    "Slot_Juguete_1",
+    "Slot_Juguete_2",
+    "Slot_Juguete_3"
+   ],
+   "radio_max_m": 0.1,
+   "idea": "Cada slot (empty en el suelo) aloja un juguete del catálogo; la posición es el centro de su base."
+  }
  }
 }

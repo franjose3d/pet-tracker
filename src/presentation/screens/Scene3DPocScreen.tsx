@@ -3,7 +3,8 @@ import { Alert, PanResponder, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useRunOnJS, useSharedValue } from 'react-native-worklets-core';
+import { useSharedValue } from 'react-native-worklets-core';
+import { File } from 'expo-file-system';
 import {
   DefaultLight,
   Entity,
@@ -13,6 +14,7 @@ import {
   ModelRenderer,
   RenderCallbackContext,
   Skybox,
+  useBuffer,
   useFilamentContext,
   useModel,
 } from 'react-native-filament';
@@ -20,6 +22,7 @@ import { DroppingFormModal, DroppingFormValues } from '../components/DroppingFor
 import { PetNameFormModal, PetNameFormValues } from '../components/PetNameFormModal';
 import { useDependencies } from '../context/DependencyContext';
 import { useActivePet } from '../context/ActivePetContext';
+import { pintarPanelNombre } from '../utils/petNamePanelTexture';
 
 // Escena exportada desde Blender (ver escena-perro.json para nodos, acciones y medidas)
 // Metro necesita un require() estático para resolver y empaquetar el asset.
@@ -35,16 +38,14 @@ const ACCION_POR_NODO: Record<string, string> = Object.fromEntries(
 );
 const NODOS_HIT = sceneSpec.objetos.filter((o) => o.zona_toque).map((o) => o.nodo);
 
-// Aislado y memoizado para que las actualizaciones del overlay del nombre
-// (hasta 30 veces/seg, ver OVERLAY_INTERVALO_S) no vuelvan a renderizar la
-// escena 3D: si `model`/`onPress` no cambian de identidad, React.memo evita
-// tocar FilamentView/ModelRenderer y así no hay parpadeo.
+// Aislado y memoizado para que un re-render del padre (p.ej. al cambiar
+// `ultimo`/`texturaUri`) no vuelva a renderizar la escena 3D: si `model` no
+// cambia de identidad, React.memo evita tocar FilamentView/ModelRenderer y
+// así no hay parpadeo.
 const SceneCanvas = React.memo(function SceneCanvas({
   model,
-  onPress,
 }: {
   model: ReturnType<typeof useModel>;
-  onPress: (entity: Entity) => void;
 }) {
   return (
     <FilamentView style={styles.filamentView}>
@@ -52,7 +53,7 @@ const SceneCanvas = React.memo(function SceneCanvas({
       <Skybox colorInHex="#E6E6E6" />
       <DefaultLight />
       <Light type="directional" intensity={20_000} colorKelvin={6_500} direction={[-0.6, -1, -0.8]} />
-      <ModelRenderer model={model} onPress={onPress} />
+      <ModelRenderer model={model} />
     </FilamentView>
   );
 });
@@ -76,20 +77,33 @@ const PAN_SPEED = 0.0025;
 // Las acciones requieren doble toque sobre el mismo objeto (un solo toque es
 // muy fácil de disparar sin querer al panear/hacer zoom cerca de un objeto).
 const DOBLE_TOQUE_MS = 400;
+// Por encima de este movimiento (en puntos) el gesto ya es paneo, no toque:
+// no se intenta detectar ningún objeto al soltar.
+const UMBRAL_TOQUE_PX = 10;
+// El toque se resuelve por raycasting exacto en el píxel soltado
+// (view.pickEntity), sin margen. Objetos finos en pantalla —sobre todo la
+// correa colgada— son fáciles de errar por pocos píxeles. Si el punto exacto
+// no acierta a nada, se reintenta en un pequeño anillo alrededor antes de
+// darlo por "nada tocado".
+const RADIO_TOQUE_EXTRA_PX = 22;
+const DESPLAZAMIENTOS_TOQUE_EXTRA: [number, number][] = [
+  [-RADIO_TOQUE_EXTRA_PX, 0],
+  [RADIO_TOQUE_EXTRA_PX, 0],
+  [0, -RADIO_TOQUE_EXTRA_PX],
+  [0, RADIO_TOQUE_EXTRA_PX],
+  [-RADIO_TOQUE_EXTRA_PX, -RADIO_TOQUE_EXTRA_PX],
+  [RADIO_TOQUE_EXTRA_PX, -RADIO_TOQUE_EXTRA_PX],
+  [-RADIO_TOQUE_EXTRA_PX, RADIO_TOQUE_EXTRA_PX],
+  [RADIO_TOQUE_EXTRA_PX, RADIO_TOQUE_EXTRA_PX],
+];
 
-// --- Cuadro con el nombre (overlay de React Native sobre el FilamentView) ---
-// El texto no está en el glb: la posición del ancla viene del JSON
-// (nombre_mascota.ancla_mundo_m_gltf, ya en espacio glTF Y-arriba; coincide
-// con la transformación del nodo Anchor_Nombre). La constante basta.
-const ANCLA_NOMBRE_POS: [number, number, number] = [0.587, 0.712, -0.249];
-const PANEL_ANCHO_M = 0.3; // nombre_mascota.area_texto_m.ancho
-const PANEL_ALTO_M = 0.16; // nombre_mascota.area_texto_m.alto
+// --- Cuadro con el nombre (pintado como textura, no overlay) ---
+// El nombre se dibuja una vez en una imagen (ver petNamePanelTexture.ts) y se
+// aplica como baseColorMap del material Cuadro_panel (cara frontal del
+// panel, UV 0..1) cuando cambia el nombre o el color. Nada por fotograma.
+const MATERIAL_PANEL_CUADRO = 'Cuadro_panel';
+const NODO_CUADRO = 'Cuadro';
 const COLOR_NOMBRE_DEFECTO = '#333333';
-// Cómo Filament deriva el FOV desde setLensProjection(focalMM, ...): un sensor
-// 35mm de 24mm de alto, usado para el FOV vertical (tanHalfV = 12/focalMM).
-// Calibrado y confirmado en el dispositivo (el punto proyectado coincidía con
-// el centro del cuadro).
-const SENSOR_ALTO_MM = 24;
 
 /**
  * POC temporal: escena 3D del perro cargada con react-native-filament.
@@ -145,11 +159,8 @@ function Scene3DPocContent({
   }, [modelAsset, scene]);
 
   const ultimoToque = useRef<{ nombre: string; hora: number } | null>(null);
-  // Memoizado: es prop de SceneCanvas (React.memo), y una identidad nueva en
-  // cada render anularía el memo y volvería a renderizar la escena 3D entera.
-  const onPress = useCallback(
-    (entity: Entity) => {
-      const nombre = nameComponentManager.getEntityName(entity) ?? '(sin nombre)';
+  const manejarToqueEntidad = useCallback(
+    (nombre: string) => {
       const accion = ACCION_POR_NODO[nombre];
       const ahora = Date.now();
       const esDobleToque =
@@ -163,7 +174,34 @@ function Scene3DPocContent({
         onAccion(nombre, accion, false);
       }
     },
-    [nameComponentManager, onAccion]
+    [onAccion]
+  );
+
+  // Hecho a mano (en vez de pasar onPress a ModelRenderer) para poder
+  // reintentar el raycasting en varios puntos: view.pickEntity solo acierta
+  // en el píxel exacto, y la correa es demasiado fina para depender de eso.
+  const intentarToque = useCallback(
+    async (x: number, y: number) => {
+      const nombrePicado = (entity: Awaited<ReturnType<typeof view.pickEntity>>) =>
+        entity == null ? null : nameComponentManager.getEntityName(entity) ?? '(sin nombre)';
+
+      const nombreCentro = nombrePicado(await view.pickEntity(x, y));
+      if (nombreCentro != null) {
+        manejarToqueEntidad(nombreCentro);
+        return;
+      }
+      const resultados = await Promise.all(
+        DESPLAZAMIENTOS_TOQUE_EXTRA.map(([dx, dy]) => view.pickEntity(x + dx, y + dy))
+      );
+      for (const entidad of resultados) {
+        const nombre = nombrePicado(entidad);
+        if (nombre != null) {
+          manejarToqueEntidad(nombre);
+          return;
+        }
+      }
+    },
+    [view, nameComponentManager, manejarToqueEntidad]
   );
 
   // Distancia de la cámara (la cambia el pellizco desde JS y la lee el hilo de render)
@@ -174,27 +212,9 @@ function Scene3DPocContent({
   const aspectoPrevio = useSharedValue(0);
   const t0 = useSharedValue(0);
 
-  // Tamaño real (en puntos RN) del View que envuelve el FilamentView, para
-  // convertir las coordenadas NDC de la proyección a píxeles del overlay.
-  const [overlayLayout, setOverlayLayout] = useState({ width: 0, height: 0 });
-  // cx/cy: centro del ancla en NDC (-1..1, +1 arriba). medioAnchoNdc/medioAltoNdc:
-  // mitad del tamaño del panel (0.30 x 0.16 m) proyectado, también en unidades NDC.
-  const [overlayProy, setOverlayProy] = useState<{
-    cx: number;
-    cy: number;
-    medioAnchoNdc: number;
-    medioAltoNdc: number;
-    visible: boolean;
-  } | null>(null);
-
-  // Puente worklet -> JS: no se añade react-native-reanimated solo para esto,
-  // ya que react-native-worklets-core (ya instalado) trae su propio runOnJS.
-  const actualizarOverlay = useRunOnJS(
-    (cx: number, cy: number, medioAnchoNdc: number, medioAltoNdc: number, visible: number) => {
-      setOverlayProy({ cx, cy, medioAnchoNdc, medioAltoNdc, visible: visible === 1 });
-    },
-    []
-  );
+  // Entity del Cuadro, para aplicarle la textura del nombre (ver más abajo) y
+  // para que el entity exista antes de generarla.
+  const cuadroEntity = useMemo(() => modelAsset?.getFirstEntityByName(NODO_CUADRO) ?? null, [modelAsset]);
 
   // aspectoPrevio/t0/distancia son useSharedValue de react-native-worklets-core:
   // mutar su .value desde un worklet es el uso previsto de la librería, no estado de React.
@@ -218,75 +238,39 @@ function Scene3DPocContent({
     const eyeY = TARGET[1] + d * Math.sin(pitch);
     const eyeZ = TARGET[2] + d * Math.cos(pitch) * Math.cos(yaw);
     camera.lookAt([eyeX, eyeY, eyeZ], TARGET, [0, 1, 0]);
+  }, [view, camera, distancia, yawOffset, pitchOffset, aspectoPrevio, t0]);
 
-    // --- Proyección del ancla del cuadro a coordenadas de pantalla (overlay RN) ---
-    // Misma base que usa lookAt: adelante (hacia el objetivo), derecha y
-    // arriba ortogonalizado, para no duplicar una cámara distinta a la real.
-    // Se recalcula en cada frame (sin limitar a ~30fps): la cámara se mueve
-    // en cada frame nativo, y limitar el overlay a una tasa menor lo deja
-    // visiblemente a la zaga durante un paneo rápido.
-    const fx = TARGET[0] - eyeX;
-    const fy = TARGET[1] - eyeY;
-    const fz = TARGET[2] - eyeZ;
-    const fLen = Math.sqrt(fx * fx + fy * fy + fz * fz);
-    const fwX = fx / fLen;
-    const fwY = fy / fLen;
-    const fwZ = fz / fLen;
-    // derecha = normalize(cross(adelante, [0,1,0]))
-    const rX0 = -fwZ;
-    const rZ0 = fwX;
-    const rLen = Math.sqrt(rX0 * rX0 + rZ0 * rZ0);
-    const rX = rX0 / rLen;
-    const rZ = rZ0 / rLen;
-    // arriba_cámara = cross(derecha, adelante); derecha.y es 0
-    const upX = -rZ * fwY;
-    const upY = rZ * fwX - rX * fwZ;
-    const upZ = rX * fwY;
-
-    const tanHalfV = SENSOR_ALTO_MM / 2 / FOCAL_MM;
-    const tanHalfH = tanHalfV * aspect;
-
-    const proyectar = (px: number, py: number, pz: number) => {
-      const dx = px - eyeX;
-      const dy = py - eyeY;
-      const dz = pz - eyeZ;
-      const vx = dx * rX + dz * rZ; // right.y es 0 (cross(adelante,[0,1,0]))
-      const vy = dx * upX + dy * upY + dz * upZ;
-      // dot(P-eye, adelante): positivo cuando P está delante de la cámara
-      // (adelante apunta de eye hacia target, hacia dentro de la escena).
-      const vzDelante = dx * fwX + dy * fwY + dz * fwZ;
-      return {
-        ndcX: vx / (vzDelante * tanHalfH),
-        ndcY: vy / (vzDelante * tanHalfV),
-        delante: vzDelante > 0,
-      };
+  // --- Nombre pintado en el Cuadro (textura, no overlay) ---
+  // Se dibuja una vez al montar (con el nombre/color iniciales) y cada vez
+  // que cambian nombreMascota/colorNombre (tras guardar en PetNameFormModal);
+  // nunca en el callback de render de arriba. archivoActualRef guarda el PNG
+  // vigente para borrarlo en cuanto lo sustituye uno nuevo (o al desmontar).
+  const [texturaUri, setTexturaUri] = useState<string | undefined>(undefined);
+  const archivoActualRef = useRef<File | null>(null);
+  useEffect(() => {
+    try {
+      const archivo = pintarPanelNombre(nombreMascota, colorNombre);
+      archivoActualRef.current?.delete();
+      archivoActualRef.current = archivo;
+      setTexturaUri(archivo.uri);
+    } catch (error) {
+      console.warn('[POC3D] Error al pintar el nombre en el cuadro:', error);
+    }
+  }, [nombreMascota, colorNombre]);
+  useEffect(() => {
+    return () => {
+      archivoActualRef.current?.delete();
+      archivoActualRef.current = null;
     };
+  }, []);
 
-    const [ax, ay, az] = ANCLA_NOMBRE_POS;
-    const centro = proyectar(ax, ay, az);
-    const bordeAncho = proyectar(
-      ax + rX * (PANEL_ANCHO_M / 2),
-      ay,
-      az + rZ * (PANEL_ANCHO_M / 2)
-    );
-    const bordeAlto = proyectar(
-      ax + upX * (PANEL_ALTO_M / 2),
-      ay + upY * (PANEL_ALTO_M / 2),
-      az + upZ * (PANEL_ALTO_M / 2)
-    );
-
-    actualizarOverlay(
-      centro.ndcX,
-      centro.ndcY,
-      Math.abs(bordeAncho.ndcX - centro.ndcX),
-      Math.abs(bordeAlto.ndcY - centro.ndcY),
-      centro.delante ? 1 : 0
-    );
-  }, [view, camera, distancia, yawOffset, pitchOffset, aspectoPrevio, t0, actualizarOverlay]);
-
-  // 1 dedo = paneo pequeño y acotado; 2 dedos = zoom (pellizco).
+  // 1 dedo = paneo pequeño y acotado; 2 dedos = zoom (pellizco); 1 dedo sin
+  // apenas moverse = toque (ver UMBRAL_TOQUE_PX) y se intenta recoger una acción.
   const pinchDistance = useRef<number | null>(null);
   const panTouch = useRef<{ x: number; y: number } | null>(null);
+  const toqueActual = useRef<{ x: number; y: number; pageX: number; pageY: number; movido: boolean } | null>(
+    null
+  );
   const panResponder = useMemo(
     () =>
       // Los callbacks de PanResponder solo se ejecutan en gestos, nunca durante el render;
@@ -296,10 +280,18 @@ function Scene3DPocContent({
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: (e) => {
+          const touch = e.nativeEvent.touches[0];
+          toqueActual.current =
+            e.nativeEvent.touches.length === 1 && touch != null
+              ? { x: touch.locationX, y: touch.locationY, pageX: touch.pageX, pageY: touch.pageY, movido: false }
+              : null;
+        },
         onPanResponderMove: (e) => {
           const touches = e.nativeEvent.touches;
           if (touches.length >= 2) {
             panTouch.current = null;
+            toqueActual.current = null;
             const dist = Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
             if (pinchDistance.current != null) {
               // Juntar dedos (dist baja) = alejar; separar = acercar
@@ -313,6 +305,13 @@ function Scene3DPocContent({
           pinchDistance.current = null;
           const touch = touches[0];
           if (touch == null) return;
+          if (toqueActual.current != null && !toqueActual.current.movido) {
+            const dxToque = touch.pageX - toqueActual.current.pageX;
+            const dyToque = touch.pageY - toqueActual.current.pageY;
+            if (Math.hypot(dxToque, dyToque) > UMBRAL_TOQUE_PX) {
+              toqueActual.current.movido = true;
+            }
+          }
           if (panTouch.current != null) {
             const dx = touch.pageX - panTouch.current.x;
             const dy = touch.pageY - panTouch.current.y;
@@ -329,64 +328,54 @@ function Scene3DPocContent({
         onPanResponderRelease: () => {
           pinchDistance.current = null;
           panTouch.current = null;
+          const toque = toqueActual.current;
+          toqueActual.current = null;
+          if (toque != null && !toque.movido) {
+            intentarToque(toque.x, toque.y).catch((error) =>
+              console.warn('[POC3D] Error al detectar el toque:', error)
+            );
+          }
         },
         onPanResponderTerminate: () => {
           pinchDistance.current = null;
           panTouch.current = null;
+          toqueActual.current = null;
         },
       }),
-    [distancia, yawOffset, pitchOffset]
+    [distancia, yawOffset, pitchOffset, intentarToque]
   );
 
-  const overlayEstilo =
-    overlayProy?.visible && overlayLayout.width > 0
-      ? (() => {
-          const centroXpx = ((overlayProy.cx + 1) / 2) * overlayLayout.width;
-          const centroYpx = ((1 - overlayProy.cy) / 2) * overlayLayout.height;
-          const anchoPx = overlayProy.medioAnchoNdc * overlayLayout.width;
-          const altoPx = overlayProy.medioAltoNdc * overlayLayout.height;
-          return {
-            left: centroXpx - anchoPx / 2,
-            top: centroYpx - altoPx / 2,
-            width: anchoPx,
-            height: altoPx,
-          };
-        })()
-      : null;
-
   return (
-    <View
-      style={styles.filamentView}
-      onLayout={(e) => setOverlayLayout(e.nativeEvent.layout)}
-      {...panResponder.panHandlers}
-    >
-      <SceneCanvas model={modeloEstable} onPress={onPress} />
-      {overlayEstilo && (
-        <>
-          <View
-            pointerEvents="none"
-            style={[
-              styles.nombreOverlay,
-              {
-                left: overlayEstilo.left,
-                top: overlayEstilo.top,
-                width: overlayEstilo.width,
-                height: overlayEstilo.height,
-              },
-            ]}
-          >
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              style={[styles.nombreTexto, { color: colorNombre }]}
-            >
-              {nombreMascota}
-            </Text>
-          </View>
-        </>
+    <View style={styles.filamentView} {...panResponder.panHandlers}>
+      <SceneCanvas model={modeloEstable} />
+      {cuadroEntity != null && texturaUri != null && (
+        <PanelNombreTextura entity={cuadroEntity} uri={texturaUri} />
       )}
     </View>
   );
+}
+
+// Aplica el PNG generado por pintarPanelNombre como baseColorMap del material
+// Cuadro_panel. Es un componente propio (y no un <View>) porque useBuffer es
+// un hook: solo puede llamarse montando/desmontando este componente según
+// haya o no textura todavía, nunca condicionalmente dentro de otro hook.
+function PanelNombreTextura({ entity, uri }: { entity: Entity; uri: string }) {
+  const { renderableManager } = useFilamentContext();
+  // releaseOnUnmount: false porque el buffer se libera a mano justo después
+  // de aplicarlo (ver abajo); si no, useBuffer también lo liberaría al
+  // cambiar `uri` o desmontar y duplicaría el release (mismo bug que
+  // "FilamentBuffer has already been manually released" investigado antes).
+  const buffer = useBuffer({ source: { uri }, releaseOnUnmount: false });
+  // Evita aplicar/liberar el mismo buffer dos veces si este efecto se
+  // relanza (p.ej. Fast Refresh) sin que `buffer` haya cambiado de verdad.
+  const aplicadoRef = useRef<typeof buffer>(undefined);
+  useEffect(() => {
+    if (buffer == null || aplicadoRef.current === buffer) return;
+    aplicadoRef.current = buffer;
+    renderableManager.changeMaterialTextureMap(entity, MATERIAL_PANEL_CUADRO, buffer, 'sRGB');
+    buffer.release();
+  }, [buffer, renderableManager, entity]);
+  return null;
 }
 
 // Acciones ya conectadas a su pantalla real. El resto (perfil, deposiciones,
@@ -536,6 +525,4 @@ const styles = StyleSheet.create({
   label: { color: '#333', textAlign: 'center', padding: 8 },
   accion: { color: '#5E6A3B', fontWeight: '600', textAlign: 'center', padding: 12, fontSize: 16 },
   filamentView: { flex: 1 },
-  nombreOverlay: { position: 'absolute', justifyContent: 'center', alignItems: 'center' },
-  nombreTexto: { fontSize: 40, fontWeight: 'bold', textAlign: 'center' },
 });

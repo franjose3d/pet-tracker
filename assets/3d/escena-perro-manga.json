@@ -1,0 +1,21 @@
+{
+  "archivo": "escena-perro-manga.glb",
+  "especie": "perro",
+  "variante": "manga",
+  "version": 1,
+  "unidades": "metros",
+  "eje_arriba": "+Y (glTF)",
+  "motor": "react-native-filament",
+  "nota_estilo": "Variante manga de escena-perro.glb v10: mismos nodos, mismos extras y mismas posiciones. Materiales KHR_materials_unlit: el sombreado, brillos y AO estan HORNEADOS en la textura base; no depende de luces.",
+  "materiales": {
+    "unlit": "Todos los materiales llevan KHR_materials_unlit (el color final = baseColorTexture x baseColorFactor).",
+    "Tinta_manga": "Material negro del contorno de tinta (casco invertido). NO tintar, NO sustituir textura; ignorarlo en Colores/Texturas.",
+    "Contorno_*": "Nodos de solo contorno (marcos de tinta de suelo, paredes y alfombra). Sin accion, ignorar en Colores/Texturas/toque.",
+    "Cuadro_panel": "Igual que v10: se pinta el nombre como textura; sin sombreado horneado."
+  },
+  "texturas": "JPEG; 1024 px (Cama, Arenero, Mueble, Mueble_mat2, Plato, Suelo, Pared) y 512 px (Botiquin, Cartilla, Correa, Alfombra). Paredes con KHR_texture_transform (repeticion).",
+  "pared_actual": "desierto (texturas-manga/tienda/desierto.jpg)",
+  "texturas_extra": "E:\\pet-tracker-assets\\texturas-manga\\ (misma estructura y nombres que texturas\\)",
+  "triangulos_total": 63592,
+  "aviso": "Cama, Arenero y Botiquin superan los 6.000 triangulos por el contorno (casco invertido); Filament lo admite."
+}

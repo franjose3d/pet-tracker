@@ -1,8 +1,8 @@
 {
-  "version": 1,
-  "nota": "Texturas neutras (grises) para combinar con baseColorFactor: el color elegido tiñe la textura. Todas las texturas de pared/suelo deben usar el mismo tamaño de baldosa porque el escalado lo marca el material (KHR_texture_transform), no la imagen.",
+  "version": 4,
+  "nota": "Dos tipos de textura. 'tenible' (gris neutro): el color elegido tiñe la textura y se ve tal cual, también blanco y claros. 'color_propio' (a todo color): el color actúa como filtro multiplicativo; por defecto blanco = textura original. La textura y el color se guardan por separado; color_efectivo = color_elegido ?? color_defecto de la textura. El tamaño de baldosa lo marca el material (KHR_texture_transform), no la imagen. La moqueta (Alfombra) cubre todo el suelo: solo admite liso y huesos mientras su mapeo siga siendo el de una imagen completa (no un mosaico). Precios provisionales: liso y la textura por defecto de cada grupo, gratis; el resto 40 puntos.",
   "colorspace": "sRGB",
-  "aplicacion": "changeMaterialTextureMap(entity, material, buffer, 'sRGB') en worklet; el color (baseColorFactor) se conserva al cambiar de textura",
+  "aplicacion": "changeMaterialTextureMap(entity, material, buffer, 'sRGB') en worklet + setFloat4Parameter('baseColorFactor', color_efectivo_lineal)",
   "grupos": {
     "habitacion_paredes": {
       "materiales": [
@@ -10,13 +10,13 @@
         "Pared_Izq_mat",
         "Pared_Der_mat"
       ],
-      "textura_defecto": "papel"
+      "textura_defecto": "animales"
     },
-    "habitacion_suelo": {
+    "alfombra": {
       "materiales": [
-        "Suelo_mat"
+        "Alfombra_mat"
       ],
-      "textura_defecto": "papel"
+      "textura_defecto": "huesos"
     }
   },
   "texturas": [
@@ -28,12 +28,16 @@
         4,
         4
       ],
+      "tipo": "tenible",
+      "color_defecto": "material",
       "grupos": [
         "habitacion_paredes",
-        "habitacion_suelo"
+        "alfombra"
       ],
       "precio_puntos": 0,
-      "nota": "Blanco puro; el color elegido se ve tal cual"
+      "en_app": true,
+      "nota": "Blanco puro",
+      "miniatura": "miniaturas/textura_liso.png"
     },
     {
       "id": "papel",
@@ -43,12 +47,355 @@
         590,
         589
       ],
+      "tipo": "tenible",
+      "color_defecto": "material",
       "grupos": [
-        "habitacion_paredes",
-        "habitacion_suelo"
+        "habitacion_paredes"
       ],
       "precio_puntos": 0,
-      "nota": "Empapelado original en gris neutro; es la textura que ya trae el glb por defecto"
+      "en_app": true,
+      "nota": "Empapelado original en gris neutro; textura por defecto de paredes y suelo",
+      "miniatura": "miniaturas/textura_papel.png"
+    },
+    {
+      "id": "huesos",
+      "nombre": "Huesos",
+      "archivo": "huesos.jpg",
+      "tamano_px": [
+        559,
+        493
+      ],
+      "tipo": "tenible",
+      "color_defecto": "material",
+      "grupos": [
+        "alfombra"
+      ],
+      "precio_puntos": 0,
+      "en_app": true,
+      "nota": "Imagen de la alfombra en gris neutro; textura por defecto de la alfombra. No es un mosaico: ocupa la alfombra entera",
+      "miniatura": "miniaturas/textura_huesos.png"
+    },
+    {
+      "id": "animales",
+      "nombre": "Animales",
+      "archivo": "animales.jpg",
+      "tamano_px": [
+        1024,
+        1024
+      ],
+      "tipo": "color_propio",
+      "color_defecto": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "grupos": [
+        "habitacion_paredes"
+      ],
+      "precio_puntos": 0,
+      "en_app": true,
+      "nota": "Collage de animales: es la textura por defecto de las paredes (la que lleva el glb). No es un mosaico perfecto: puede notarse la costura al repetirse",
+      "miniatura": "miniaturas/textura_animales.png"
+    },
+    {
+      "id": "perros_acuarela",
+      "nombre": "Perros acuarela",
+      "archivo": "tienda/perros_acuarela.jpg",
+      "tamano_px": [
+        1024,
+        1024
+      ],
+      "tipo": "color_propio",
+      "color_defecto": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "grupos": [
+        "habitacion_paredes"
+      ],
+      "precio_puntos": 40,
+      "en_app": true,
+      "nota": "Fondo crema: admite tinte claro",
+      "miniatura": "miniaturas/textura_perros_acuarela.png"
+    },
+    {
+      "id": "mar_azul",
+      "nombre": "Mar azul",
+      "archivo": "tienda/mar_azul.jpg",
+      "tamano_px": [
+        1024,
+        1024
+      ],
+      "tipo": "color_propio",
+      "color_defecto": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "grupos": [
+        "habitacion_paredes"
+      ],
+      "precio_puntos": 40,
+      "en_app": true,
+      "nota": "Fondo oscuro: solo se puede oscurecer o teñir, no aclarar",
+      "miniatura": "miniaturas/textura_mar_azul.png"
+    },
+    {
+      "id": "mar_claro",
+      "nombre": "Mar claro",
+      "archivo": "tienda/mar_claro.jpg",
+      "tamano_px": [
+        1024,
+        1024
+      ],
+      "tipo": "color_propio",
+      "color_defecto": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "grupos": [
+        "habitacion_paredes"
+      ],
+      "precio_puntos": 40,
+      "en_app": false,
+      "nota": "Estilo plano pastel",
+      "miniatura": "miniaturas/textura_mar_claro.png"
+    },
+    {
+      "id": "gatos_acuarela",
+      "nombre": "Gatos acuarela",
+      "archivo": "tienda/gatos_acuarela.jpg",
+      "tamano_px": [
+        1024,
+        1024
+      ],
+      "tipo": "color_propio",
+      "color_defecto": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "grupos": [
+        "habitacion_paredes"
+      ],
+      "precio_puntos": 40,
+      "en_app": false,
+      "nota": "Fondo crema",
+      "miniatura": "miniaturas/textura_gatos_acuarela.png"
+    },
+    {
+      "id": "gatos_planos",
+      "nombre": "Gatos planos",
+      "archivo": "tienda/gatos_planos.jpg",
+      "tamano_px": [
+        1024,
+        1024
+      ],
+      "tipo": "color_propio",
+      "color_defecto": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "grupos": [
+        "habitacion_paredes"
+      ],
+      "precio_puntos": 40,
+      "en_app": false,
+      "nota": "Estilo plano",
+      "miniatura": "miniaturas/textura_gatos_planos.png"
+    },
+    {
+      "id": "bosque_verde",
+      "nombre": "Bosque verde",
+      "archivo": "tienda/bosque_verde.jpg",
+      "tamano_px": [
+        1024,
+        1024
+      ],
+      "tipo": "color_propio",
+      "color_defecto": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "grupos": [
+        "habitacion_paredes"
+      ],
+      "precio_puntos": 40,
+      "en_app": false,
+      "nota": "Fondo verde salvia",
+      "miniatura": "miniaturas/textura_bosque_verde.png"
+    },
+    {
+      "id": "bosque_claro",
+      "nombre": "Bosque claro",
+      "archivo": "tienda/bosque_claro.jpg",
+      "tamano_px": [
+        1024,
+        1024
+      ],
+      "tipo": "color_propio",
+      "color_defecto": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "grupos": [
+        "habitacion_paredes"
+      ],
+      "precio_puntos": 40,
+      "en_app": false,
+      "nota": "Mismo dibujo, fondo claro",
+      "miniatura": "miniaturas/textura_bosque_claro.png"
+    },
+    {
+      "id": "campamento",
+      "nombre": "Campamento",
+      "archivo": "tienda/campamento.jpg",
+      "tamano_px": [
+        1024,
+        1024
+      ],
+      "tipo": "color_propio",
+      "color_defecto": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "grupos": [
+        "habitacion_paredes"
+      ],
+      "precio_puntos": 40,
+      "en_app": false,
+      "nota": "",
+      "miniatura": "miniaturas/textura_campamento.png"
+    },
+    {
+      "id": "safari",
+      "nombre": "Safari",
+      "archivo": "tienda/safari.jpg",
+      "tamano_px": [
+        1024,
+        1024
+      ],
+      "tipo": "color_propio",
+      "color_defecto": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "grupos": [
+        "habitacion_paredes"
+      ],
+      "precio_puntos": 40,
+      "en_app": false,
+      "nota": "",
+      "miniatura": "miniaturas/textura_safari.png"
+    },
+    {
+      "id": "selva",
+      "nombre": "Selva",
+      "archivo": "tienda/selva.jpg",
+      "tamano_px": [
+        1024,
+        1024
+      ],
+      "tipo": "color_propio",
+      "color_defecto": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "grupos": [
+        "habitacion_paredes"
+      ],
+      "precio_puntos": 40,
+      "en_app": false,
+      "nota": "",
+      "miniatura": "miniaturas/textura_selva.png"
+    },
+    {
+      "id": "desierto",
+      "nombre": "Desierto",
+      "archivo": "tienda/desierto.jpg",
+      "tamano_px": [
+        1024,
+        1024
+      ],
+      "tipo": "color_propio",
+      "color_defecto": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "grupos": [
+        "habitacion_paredes"
+      ],
+      "precio_puntos": 40,
+      "en_app": false,
+      "nota": "",
+      "miniatura": "miniaturas/textura_desierto.png"
+    },
+    {
+      "id": "nubes",
+      "nombre": "Nubes",
+      "archivo": "tienda/nubes.jpg",
+      "tamano_px": [
+        1024,
+        1024
+      ],
+      "tipo": "color_propio",
+      "color_defecto": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "grupos": [
+        "habitacion_paredes"
+      ],
+      "precio_puntos": 40,
+      "en_app": false,
+      "nota": "",
+      "miniatura": "miniaturas/textura_nubes.png"
+    },
+    {
+      "id": "estrellas",
+      "nombre": "Estrellas",
+      "archivo": "tienda/estrellas.jpg",
+      "tamano_px": [
+        1024,
+        1024
+      ],
+      "tipo": "color_propio",
+      "color_defecto": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "grupos": [
+        "habitacion_paredes"
+      ],
+      "precio_puntos": 40,
+      "en_app": false,
+      "nota": "",
+      "miniatura": "miniaturas/textura_estrellas.png"
     }
   ]
 }

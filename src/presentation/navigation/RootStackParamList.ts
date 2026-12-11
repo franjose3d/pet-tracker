@@ -2,8 +2,12 @@ import { PetEventType } from '../../domain/entities/PetEvent';
 
 // PetEvent vive en el stack raíz (por encima de las pestañas) para poder
 // abrirse desde cualquier pestaña (Perfil, POC 3D...) y volver siempre a la
-// pestaña de la que se salió, en vez de forzar el cambio a "Profile".
+// pestaña de la que se salió, en vez de forzar el cambio a "Profile". Tienda
+// vive aquí por el mismo motivo (se abre desde POC 3D) y porque así, al
+// apilarse por encima de "Tabs", la pestaña POC 3D (con la escena 3D) sigue
+// montada debajo sin desmontarse (ver Scene3DPocScreen/TiendaScreen).
 export type RootStackParamList = {
   Tabs: undefined;
   PetEvent: { type: PetEventType };
+  Tienda: undefined;
 };

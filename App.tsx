@@ -15,6 +15,7 @@ import { ProfileScreen } from './src/presentation/screens/ProfileScreen';
 import { PetEventScreen } from './src/presentation/screens/PetEventScreen';
 import { LoginScreen } from './src/presentation/screens/LoginScreen';
 import { Scene3DPocScreen } from './src/presentation/screens/Scene3DPocScreen';
+import { TiendaScreen } from './src/presentation/screens/TiendaScreen';
 import { RootStackParamList } from './src/presentation/navigation/RootStackParamList';
 import { TabParamList } from './src/presentation/navigation/TabParamList';
 import { DependencyProvider, authService } from './src/presentation/context/DependencyContext';
@@ -39,6 +40,9 @@ const MainNavigator: React.FC<MainNavigatorProps> = ({ onLogout }) => (
         {() => <TabNavigator onLogout={onLogout} />}
       </RootStack.Screen>
       <RootStack.Screen name="PetEvent" component={PetEventScreen} />
+      {/* Apilada por encima de "Tabs": la pestaña POC 3D (con la escena 3D) no
+          se desmonta debajo (ver TiendaScreen/Scene3DPocScreen). */}
+      <RootStack.Screen name="Tienda" component={TiendaScreen} />
     </RootStack.Navigator>
   </NavigationContainer>
 );

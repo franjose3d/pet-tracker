@@ -1,0 +1,180 @@
+{
+  "version": 2,
+  "nota": "Catalogo de piezas intercambiables. Los ids de las camas son provisionales. Cada glb trae un nodo raiz ya colocado en el anclaje de la Cama de la escena (traslacion incluida), con origen de la malla en el centro del suelo de la pieza. Base de color blanca + mapa de normales 512 px: 'baseColorFactor' es el color elegido (tenible al 100%). color_defecto es provisional.",
+  "anclaje_cama": {
+    "blender_m": [
+      -0.225,
+      0.005,
+      0.01
+    ],
+    "gltf_m": [
+      -0.225,
+      0.01,
+      -0.005
+    ],
+    "nota": "centro de la huella de la Cama de la escena, a la altura de la moqueta"
+  },
+  "extras_nodo": {
+    "accion": "perfil",
+    "editable": "color",
+    "cambiable": "cama",
+    "id_pieza": "<id>"
+  },
+  "piezas": [
+    {
+      "id": "cama_actual",
+      "tipo": "cama",
+      "nombre": "Cama",
+      "glb": null,
+      "nodos_escena": [
+        "Cama"
+      ],
+      "miniatura": "miniaturas/cama_actual.png",
+      "especie": "perro",
+      "tenible": true,
+      "precio_puntos": 0,
+      "en_escena": true,
+      "nota": "Viene en escena-perro.glb; es la pieza por defecto"
+    },
+    {
+      "id": "mueble_actual",
+      "tipo": "mueble",
+      "nombre": "Mueble",
+      "glb": null,
+      "nodos_escena": [
+        "Mueble",
+        "Mueble_Lateral"
+      ],
+      "miniatura": "miniaturas/mueble_actual.png",
+      "especie": "perro",
+      "tenible": true,
+      "precio_puntos": 0,
+      "en_escena": true,
+      "nota": "Viene en escena-perro.glb; es la pieza por defecto"
+    },
+    {
+      "id": "arenero_actual",
+      "tipo": "arenero",
+      "nombre": "Arenero",
+      "glb": null,
+      "nodos_escena": [
+        "Arenero"
+      ],
+      "miniatura": "miniaturas/arenero_actual.png",
+      "especie": "perro",
+      "tenible": false,
+      "precio_puntos": 0,
+      "en_escena": true,
+      "nota": "Viene en escena-perro.glb; es la pieza por defecto"
+    },
+    {
+      "id": "comedero_actual",
+      "tipo": "comedero",
+      "nombre": "Comedero",
+      "glb": null,
+      "nodos_escena": [
+        "Plato"
+      ],
+      "miniatura": "miniaturas/plato_actual.png",
+      "especie": "perro",
+      "tenible": true,
+      "precio_puntos": 0,
+      "en_escena": true,
+      "nota": "Viene en escena-perro.glb; es la pieza por defecto"
+    },
+    {
+      "id": "correa_actual",
+      "tipo": "correa",
+      "nombre": "Correa",
+      "glb": null,
+      "nodos_escena": [
+        "Correa"
+      ],
+      "miniatura": "miniaturas/correa_actual.png",
+      "especie": "perro",
+      "tenible": false,
+      "precio_puntos": 0,
+      "en_escena": true,
+      "nota": "Viene en escena-perro.glb; es la pieza por defecto"
+    },
+    {
+      "id": "cuadro_actual",
+      "tipo": "cuadro",
+      "nombre": "Marco del cuadro",
+      "glb": null,
+      "nodos_escena": [
+        "Cuadro"
+      ],
+      "miniatura": "miniaturas/cuadro_actual.png",
+      "especie": "perro",
+      "tenible": false,
+      "precio_puntos": 0,
+      "en_escena": true,
+      "nota": "Solo cambia el marco; el panel del nombre se pinta desde la app"
+    },
+    {
+      "id": "moqueta_huesos",
+      "tipo": "moqueta",
+      "nombre": "Moqueta de huesos",
+      "glb": null,
+      "nodos_escena": [
+        "Alfombra"
+      ],
+      "miniatura": "miniaturas/moqueta_huesos.png",
+      "especie": "perro",
+      "tenible": true,
+      "precio_puntos": 0,
+      "en_escena": true,
+      "nota": "Viene en escena-perro.glb; es la pieza por defecto"
+    },
+    {
+      "id": "prueba_cama_gato_4",
+      "tipo": "cama",
+      "nombre": "Prueba cama gato 4",
+      "glb": "camas/prueba_cama_gato_4.glb",
+      "bytes": 508492,
+      "triangulos": 5296,
+      "medidas_m": [
+        0.337,
+        0.337,
+        0.291
+      ],
+      "color_defecto": "#C8A878",
+      "tenible": true,
+      "precio_puntos": 100,
+      "miniatura": "miniaturas/prueba_cama_gato_4.png",
+      "especie": "gato",
+      "en_escena": false
+    },
+    {
+      "id": "prueba_cama_gato_0_simple",
+      "tipo": "cama",
+      "nombre": "Prueba cama gato 0 (simplificada)",
+      "glb": "camas/prueba_cama_gato_0_simple.glb",
+      "bytes": 994192,
+      "triangulos": 5000,
+      "medidas_m": [
+        0.322,
+        0.374,
+        0.35
+      ],
+      "color_defecto": "#C8A878",
+      "tenible": true,
+      "precio_puntos": 100,
+      "nota": "Original de 41.076 triangulos simplificado a 5.000; mapa de normales conserva el relieve fino",
+      "miniatura": "miniaturas/prueba_cama_gato_0_simple.png",
+      "especie": "gato",
+      "en_escena": false
+    }
+  ],
+  "categorias": [
+    "cama",
+    "mueble",
+    "moqueta",
+    "arenero",
+    "comedero",
+    "correa",
+    "cuadro",
+    "juguete"
+  ]
+}

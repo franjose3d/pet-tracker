@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, PanResponder, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { RouteProp, useFocusEffect, useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useSharedValue } from 'react-native-worklets-core';
@@ -24,19 +24,40 @@ import { PetNameFormModal, PetNameFormValues } from '../components/PetNameFormMo
 import { useDependencies } from '../context/DependencyContext';
 import { useActivePet } from '../context/ActivePetContext';
 import { pintarPanelNombre } from '../utils/petNamePanelTexture';
+import { TabParamList } from '../navigation/TabParamList';
+import {
+  archivoPorTexturaId,
+  ARCHIVO_PIEZA,
+  catalogoColores,
+  catalogoPiezas,
+  catalogoTexturas,
+  GRUPO_COLOR_POR_TIPO,
+  NODOS_ESCENA_POR_TIPO,
+  PIEZA_POR_ID,
+  TEXTURA_POR_ID,
+  DEFECTO_LINEAL_POR_PIEZA,
+  idColor,
+  idTextura,
+  PruebaTienda,
+} from '../utils/catalogoTienda';
 import {
   borrarColorMascota,
   borrarTexturaMascota,
+  comprarItemTienda,
   guardarColorMascota,
+  guardarPiezaMascota,
   guardarTexturaMascota,
+  obtenerEstadoTienda,
   obtenerPersonalizacionMascota,
   PersonalizacionGrupo,
 } from '../utils/sceneColorStorage';
 
-// Escena exportada desde Blender (ver escena-perro.json para nodos, acciones y medidas)
-// Metro necesita un require() estático para resolver y empaquetar el asset.
+// Escena "manga" exportada desde Blender (ver escena-perro.json para nodos,
+// acciones y medidas, y escena-perro-manga.json/.glb para los materiales
+// unlit con texturas horneadas que usa la escena). Metro necesita un
+// require() estático para resolver y empaquetar el asset.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const sceneAsset = require('../../../assets/3d/escena-perro.glb');
+const sceneAsset = require('../../../assets/3d/escena-perro-manga.glb');
 const sceneSpec = require('../../../assets/3d/escena-perro.json') as {
   objetos: {
     nodo: string;
@@ -44,7 +65,6 @@ const sceneSpec = require('../../../assets/3d/escena-perro.json') as {
     zona_toque: boolean;
     editable?: 'color' | 'color_marco';
     grupo_color?: string;
-    cambiable?: string;
   }[];
   personalizacion: {
     colores: {
@@ -69,7 +89,7 @@ const ACCION_POR_NODO: Record<string, string> = Object.fromEntries(
 );
 const NODOS_HIT = sceneSpec.objetos.filter((o) => o.zona_toque).map((o) => o.nodo);
 
-// --- Modo "Personalizar" (colores) ---
+// --- Modo "Colores" ---
 // Nodo con editable=="color"/"color_marco" -> grupo de color que lo gobierna.
 // Mueble y Mueble_Lateral comparten grupo ("Mueble", vía grupo_color): un
 // solo color se aplica a los dos. Cuadro usa "color_marco": solo afecta al
@@ -89,9 +109,6 @@ const NODOS_POR_GRUPO_COLOR: Record<string, NodoColoreable[]> = {};
 for (const n of NODOS_COLOREABLES) {
   (NODOS_POR_GRUPO_COLOR[n.grupo] ??= []).push(n);
 }
-// La paleta sugerida del JSON no trae ningún negro/casi-negro; se añade uno
-// aquí (no se toca el JSON porque viene de la exportación de Blender).
-const PALETA_COLORES_OBJETOS: string[] = [...sceneSpec.personalizacion.colores.paleta_sugerida, '#1A1A1A'];
 
 // grupo -> 'tenible' | 'multiplicativo' | 'plano' (ver personalizacion.colores
 // del JSON). Solo se usa para el aviso "tiñe su color original"; Restablecer
@@ -108,20 +125,18 @@ for (const nodo in sceneSpec.personalizacion.colores.nodos_planos) {
 }
 
 // nombre de material -> su color por defecto en el .glb (espacio LINEAL).
-// BUG anterior: "Restablecer" ponía blanco en TODOS los nodos que no fueran
-// "tenibles"; eso es correcto en los "multiplicativos" (Botiquin/Arenero/
-// Correa/Cartilla no traen baseColorFactor propio, su valor por defecto en
-// glTF ES blanco [1,1,1,1]), pero Cuadro_marco ("plano") sí trae uno propio
-// ([0.36, 0.24, 0.14, 1], marco marrón, comprobado leyendo el chunk JSON del
-// propio .glb) y Restablecer lo dejaba en blanco en vez de en su color real.
 // Los "tenibles" vienen del JSON (materiales_tenibles.color_defecto_lineal);
 // Cuadro_marco no tiene ese campo en el JSON (solo lo traen los tenibles), así
 // que su valor se deja aquí tal cual se exportó; si se vuelve a exportar el
 // .glb con otro marco por defecto, hay que actualizar este número a mano.
+// DEFECTO_LINEAL_POR_PIEZA añade "<id>_mat" -> color_defecto de cada pieza de
+// catálogo con glb propio (ver catalogoTienda), para que Restablecer en
+// Colores vuelva al color de la pieza activa, no al de la escena base.
 const MATERIALES_TENIBLES = sceneSpec.personalizacion.colores.materiales_tenibles;
 const DEFECTO_LINEAL_POR_MATERIAL: Record<string, [number, number, number, number]> = {
   ...Object.fromEntries(Object.entries(MATERIALES_TENIBLES).map(([mat, info]) => [mat, info.color_defecto_lineal])),
   Cuadro_marco: [0.36, 0.24, 0.14, 1],
+  ...DEFECTO_LINEAL_POR_PIEZA,
 };
 // Blanco [1,1,1,1]: valor por defecto de glTF para un material sin
 // baseColorFactor propio (los "multiplicativos" de esta escena).
@@ -164,30 +179,51 @@ const ASPECTO_ORIGINAL_POR_GRUPO: Record<string, string> = Object.fromEntries(
 // trae ese color de fábrica (ver sceneColorStorage).
 const RESTABLECER = '__restablecer__';
 
-// --- Modo "Texturas" ---
-// Catálogo de texturas "neutras" (ver assets/3d/texturas/catalogo.json): el
-// color (baseColorFactor) tiñe la textura, así que cambiar una no toca la
-// otra. Alcance inicial: solo paredes y suelo de la habitación.
-const catalogoTexturas = require('../../../assets/3d/texturas/catalogo.json') as {
-  grupos: Record<string, { materiales: string[]; textura_defecto: string }>;
-  texturas: {
-    id: string;
-    nombre: string;
-    archivo: string;
-    grupos: string[];
-    precio_puntos: number; // se lee pero no se aplica todavía (todo gratis); queda listo para la tienda
-  }[];
-};
-// Metro necesita un require() estático por archivo; no se puede construir la
-// ruta dinámicamente a partir del JSON. Si se añade una textura nueva al
-// catálogo, su archivo también hay que añadirlo aquí.
-const ARCHIVO_TEXTURA: Record<string, number> = {
-  'liso.png': require('../../../assets/3d/texturas/liso.png'),
-  'papel.jpg': require('../../../assets/3d/texturas/papel.jpg'),
-};
-const ARCHIVO_POR_TEXTURA_ID: Record<string, number> = Object.fromEntries(
-  catalogoTexturas.texturas.map((t) => [t.id, ARCHIVO_TEXTURA[t.archivo]])
+// --- Escena "manga" (ver escena-perro-manga.json): mismo color por defecto
+// en todos los grupos, EXCEPTO Cama/Mueble/Alfombra/Plato: el color ya está
+// horneado en la textura, así que su material no debe aportar ningún tinte
+// de fábrica (blanco = textura tal cual). Derivado de
+// NODOS_POR_GRUPO_COLOR/nodos_tenibles (no se escriben los nombres de
+// material a mano) para no desincronizarse si cambia el glb.
+const GRUPOS_BLANCOS_EN_MANGA = ['Cama', 'Mueble', 'Alfombra', 'Plato'];
+const MATERIALES_BLANCOS_EN_MANGA = new Set(
+  GRUPOS_BLANCOS_EN_MANGA.flatMap(
+    (grupo) =>
+      NODOS_POR_GRUPO_COLOR[grupo]?.flatMap((n) => sceneSpec.personalizacion.colores.nodos_tenibles[n.nodo] ?? []) ??
+      []
+  )
 );
+const DEFECTO_LINEAL_POR_MATERIAL_EFECTIVO: Record<string, [number, number, number, number]> = (() => {
+  const resultado = { ...DEFECTO_LINEAL_POR_MATERIAL };
+  for (const mat of MATERIALES_BLANCOS_EN_MANGA) resultado[mat] = DEFECTO_LINEAL_BLANCO;
+  return resultado;
+})();
+const ASPECTO_ORIGINAL_POR_GRUPO_EFECTIVO: Record<string, string> = (() => {
+  const resultado = { ...ASPECTO_ORIGINAL_POR_GRUPO };
+  for (const grupo of GRUPOS_BLANCOS_EN_MANGA) resultado[grupo] = '#FFFFFF';
+  return resultado;
+})();
+
+// El resto de grupos (Arenero/Botiquin/Correa/Cartilla/Cuadro/
+// Habitacion_Suelo/Pared_*) van SIEMPRE en blanco, sin excepción: a
+// diferencia de Cama/Mueble/Alfombra/Plato (arriba, que solo cambian el
+// DEFECTO y siguen siendo tintables), aquí se ignora cualquier color
+// guardado o elegido porque todo el color ya está horneado en su textura.
+const GRUPOS_FORZADOS_BLANCO_EN_MANGA = Object.keys(NODOS_POR_GRUPO_COLOR).filter(
+  (grupo) => !GRUPOS_BLANCOS_EN_MANGA.includes(grupo)
+);
+
+// Este grupo de TEXTURA (no de color) se ignora si no se ha elegido
+// explícitamente en esta sesión: el glb ya trae su propia textura horneada
+// por defecto, y una elegida en una sesión anterior no debe reaplicarse sola.
+const GRUPOS_TEXTURA_SOLO_SESION = ['habitacion_paredes'];
+
+// --- Modo "Texturas" ---
+// Catálogo de texturas (ver assets/3d/texturas/catalogo.json, y catalogoTienda
+// para los requires estáticos): el color (baseColorFactor) tiñe la textura,
+// así que cambiar una no toca la otra. Simplificación (ver Tienda): en este
+// modo solo se ofrecen "liso", la textura por defecto del grupo y las que ya
+// se hayan comprado; el resto solo se ve en la Tienda.
 // material "tenible" -> nodo que lo trae (nodos_tenibles ya da nodo->materiales;
 // aquí se invierte). Sirve para ir de un material del catálogo de texturas a
 // su entity, igual que GRUPO_COLOR_POR_NODO hace para colores.
@@ -208,11 +244,48 @@ for (const grupo in catalogoTexturas.grupos) {
   }
 }
 
-// --- Modo "Cambiar" (accesorios, solo estructura por ahora) ---
-// Nodo con extras.cambiable -> slot de catálogo ("cama", "mueble", "alfombra").
-const SLOT_CAMBIAR_POR_NODO: Record<string, string> = Object.fromEntries(
-  sceneSpec.objetos.filter((o) => o.cambiable).map((o) => [o.nodo, o.cambiable as string])
-);
+// grupo de color -> hex a usar cuando NO hay colorElegido, solo para los
+// grupos cuya textura activa es "color_propio" (color_defecto explícito,
+// p.ej. blanco [1,1,1,1] = se ve la textura tal cual). El caso "tenible"
+// (color_defecto:"material") no necesita entrada aquí: ya lo resuelve
+// DEFECTO_LINEAL_POR_MATERIAL dentro de ColoresPersonalizados, igual que
+// antes de haber texturas "color_propio". linealAHex reutiliza la misma
+// conversión que ASPECTO_ORIGINAL_POR_GRUPO para que la vista previa del
+// panel nunca pueda discrepar de lo que se pinta en la escena.
+function defectoHexPorTexturaActiva(texturasMascota: Record<string, string>): Record<string, string> {
+  const resultado: Record<string, string> = {};
+  for (const nodo in GRUPO_TEXTURA_POR_NODO) {
+    const grupoTextura = GRUPO_TEXTURA_POR_NODO[nodo];
+    const texturaId = texturasMascota[grupoTextura] ?? catalogoTexturas.grupos[grupoTextura]?.textura_defecto;
+    const textura = texturaId != null ? TEXTURA_POR_ID[texturaId] : undefined;
+    if (textura == null || textura.color_defecto === 'material') continue;
+    const grupoColor = GRUPO_COLOR_POR_NODO[nodo] ?? nodo;
+    resultado[grupoColor] = linealAHex(textura.color_defecto);
+  }
+  return resultado;
+}
+
+// Un artículo (color/textura/pieza) es usable sin comprar si es gratis
+// (precio 0); si no, hace falta que su id (con namespace, ver idColor/
+// idTextura/idPieza) esté en "comprados".
+function estaDesbloqueado(precioPuntos: number, idConNamespace: string, comprados: string[]): boolean {
+  return precioPuntos <= 0 || comprados.includes(idConNamespace);
+}
+
+// --- Piezas de catálogo (camas, muebles...) intercambiables por tipo ---
+// Cada glb con pieza propia (ver ARCHIVO_PIEZA en catalogoTienda) trae un
+// único nodo, ya colocado en el anclaje de su slot en la escena, cuyo nombre
+// es igual a su id_pieza y lleva los mismos extras que catalogoPiezas.
+// extras_nodo (accion/editable/cambiable). Se registran aquí para que una
+// pieza se comporte EXACTAMENTE como el nodo original de la escena en toque
+// (misma acción) y en Colores (su propio grupo de color, vía
+// GRUPO_COLOR_POR_TIPO), sin ningún camino de código nuevo en manejarToqueEntidad.
+for (const piezaId of Object.keys(ARCHIVO_PIEZA)) {
+  const pieza = PIEZA_POR_ID[piezaId];
+  if (pieza == null) continue;
+  ACCION_POR_NODO[piezaId] = catalogoPiezas.extras_nodo.accion;
+  GRUPO_COLOR_POR_NODO[piezaId] = GRUPO_COLOR_POR_TIPO[pieza.tipo] ?? pieza.tipo;
+}
 
 // Aislado y memoizado para que un re-render del padre (p.ej. al cambiar
 // `ultimo`/`texturaUri`) no vuelva a renderizar la escena 3D: si `model` no
@@ -311,22 +384,43 @@ function hexALinealFloat4(hex: string): [number, number, number, number] {
 function ColoresPersonalizados({
   entidadesPorGrupo,
   colores,
+  defectoPorMaterial,
+  gruposForzadosBlanco,
 }: {
   entidadesPorGrupo: Record<string, { entity: Entity; soloMaterial?: string }[]>;
   colores: Record<string, string>;
+  // Ver DEFECTO_LINEAL_POR_MATERIAL_EFECTIVO: Cama/Mueble/Alfombra/Plato
+  // restablecen a blanco en vez de al color de fábrica del material base.
+  defectoPorMaterial: Record<string, [number, number, number, number]>;
+  // Grupos que van SIEMPRE en blanco (ver GRUPOS_FORZADOS_BLANCO_EN_MANGA): a
+  // diferencia del resto, aquí se ignora cualquier valor de `colores`.
+  gruposForzadosBlanco: string[];
 }) {
   const { renderableManager } = useFilamentContext();
   useWorkletEffect(() => {
     'worklet';
+    for (const grupo of gruposForzadosBlanco) {
+      const entidades = entidadesPorGrupo[grupo];
+      if (entidades == null) continue;
+      for (const { entity, soloMaterial } of entidades) {
+        const numPrimitivas = renderableManager.getPrimitiveCount(entity);
+        for (let i = 0; i < numPrimitivas; i++) {
+          const materialInstance = renderableManager.getMaterialInstanceAt(entity, i);
+          if (soloMaterial != null && materialInstance.name !== soloMaterial) continue;
+          materialInstance.setFloat4Parameter('baseColorFactor', DEFECTO_LINEAL_BLANCO);
+        }
+      }
+    }
     for (const grupo in colores) {
+      if (gruposForzadosBlanco.includes(grupo)) continue;
       const entidades = entidadesPorGrupo[grupo];
       if (entidades == null) continue;
       const valor = colores[grupo];
       // RESTABLECER: cada material vuelve a SU PROPIO color por defecto (no a
       // un único hex para todo el grupo, porque p.ej. Mueble_mat y
-      // Mueble_mat2 traen defectos distintos), leído de
-      // DEFECTO_LINEAL_POR_MATERIAL (blanco solo si ese material no tiene
-      // color propio, p.ej. los "multiplicativos").
+      // Mueble_mat2 traen defectos distintos), leído de defectoPorMaterial
+      // (blanco solo si ese material no tiene color propio, p.ej. los
+      // "multiplicativos").
       const esRestablecer = valor === RESTABLECER;
       const factor = esRestablecer ? null : hexALinealFloat4(valor);
       for (const { entity, soloMaterial } of entidades) {
@@ -335,7 +429,7 @@ function ColoresPersonalizados({
           const materialInstance = renderableManager.getMaterialInstanceAt(entity, i);
           if (soloMaterial != null && materialInstance.name !== soloMaterial) continue;
           if (esRestablecer) {
-            const defecto = DEFECTO_LINEAL_POR_MATERIAL[materialInstance.name] ?? DEFECTO_LINEAL_BLANCO;
+            const defecto = defectoPorMaterial[materialInstance.name] ?? DEFECTO_LINEAL_BLANCO;
             materialInstance.setFloat4Parameter('baseColorFactor', defecto);
             continue;
           }
@@ -363,7 +457,7 @@ function TexturaPersonalizada({
   texturaId: string;
 }) {
   const { renderableManager } = useFilamentContext();
-  const buffer = useBuffer({ source: ARCHIVO_POR_TEXTURA_ID[texturaId] });
+  const buffer = useBuffer({ source: archivoPorTexturaId(texturaId) });
   useWorkletEffect(() => {
     'worklet';
     if (buffer == null) return;
@@ -371,6 +465,44 @@ function TexturaPersonalizada({
       renderableManager.changeMaterialTextureMap(entity, material, buffer, 'sRGB');
     }
   });
+  return null;
+}
+
+// Carga una pieza de catálogo (p.ej. una cama de prueba) y la añade a la
+// escena en el sitio que ya trae su propio nodo raíz (ver ARCHIVO_PIEZA).
+// Montado con key={piezaId} por el padre: cambiar de pieza desmonta esta
+// instancia y monta una nueva, así que useModel (vía useDisposableResource)
+// libera el asset/buffer anterior él mismo al desmontar — no hay que liberar
+// nada a mano aquí ni arriesgarse al "FilamentBuffer already released" de
+// intentarlo dos veces.
+function PiezaCatalogoActiva({
+  tipo,
+  piezaId,
+  onEntidadLista,
+}: {
+  tipo: string;
+  piezaId: string;
+  // Debe ser una función de identidad ESTABLE entre renders (p.ej. un setState
+  // directamente, o un useCallback con deps vacías): el padre la pasaba antes
+  // envuelta en un arrow function inline ((entity) => asignar(tipo, entity)),
+  // una identidad nueva en cada render; al estar en las deps de este efecto,
+  // eso lo reejecutaba en cada render del padre -> setState -> otro render ->
+  // otro arrow nuevo -> bucle infinito (visto en el móvil al pulsar "Equipar":
+  // cerraba la app). Por eso aquí se recibe `tipo` como prop aparte, en vez de
+  // capturarlo en un cierre nuevo por instancia.
+  onEntidadLista: (tipo: string, entity: Entity | null) => void;
+}) {
+  const model = useModel(ARCHIVO_PIEZA[piezaId], { addToScene: true });
+  useEffect(() => {
+    if (model.state !== 'loaded') return;
+    const entity = model.asset.getFirstEntityByName(piezaId) ?? null;
+    onEntidadLista(tipo, entity);
+    return () => onEntidadLista(tipo, null);
+    // model.asset se omite de las deps a propósito (mismo motivo que `model`
+    // en Scene3DPocContent): es un objeto nuevo en cada render; model.state
+    // ya captura la única transición que importa (loading -> loaded).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [model.state, piezaId, tipo, onEntidadLista]);
   return null;
 }
 
@@ -399,6 +531,7 @@ function Scene3DPocContent({
   onSeleccionEspecial,
   coloresMascota,
   texturasMascota,
+  piezasMascota,
 }: {
   onAccion: (nombre: string, accion: string | undefined, confirmado: boolean) => void;
   nombreMascota: string;
@@ -406,12 +539,15 @@ function Scene3DPocContent({
   // Evita pintar primero con el '' por defecto (mientras useActivePet carga)
   // y enseguida con el nombre real: solo se pinta cuando ya hay mascota cargada.
   nombreListo: boolean;
-  // "normal": doble toque ejecuta la acción de siempre. "colores"/"texturas"/
-  // "cambiar": un solo toque selecciona el objeto en vez de ejecutar nada.
-  modo: 'normal' | 'colores' | 'texturas' | 'cambiar';
+  // "normal": doble toque ejecuta la acción de siempre. "colores"/"texturas":
+  // un solo toque selecciona el objeto en vez de ejecutar nada.
+  modo: 'normal' | 'colores' | 'texturas';
   onSeleccionEspecial: (id: string | null, nombreNodo: string) => void;
   coloresMascota: Record<string, string>;
   texturasMascota: Record<string, string>;
+  // tipo de pieza (cama, mueble...) -> id_pieza elegido para sustituirla; solo
+  // tiene entrada para los tipos con una pieza DISTINTA de la original activa.
+  piezasMascota: Record<string, string>;
 }) {
   // useModel() devuelve un objeto nuevo en cada render aunque su contenido
   // (asset/rootEntity/boundingBox) sea estable; de ahí el parpadeo: cualquier
@@ -427,7 +563,16 @@ function Scene3DPocContent({
   // que se busca aquí. state/modelAsset ya capturan todo lo que de verdad cambia.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const modeloEstable = useMemo(() => model, [model.state, modelAsset]);
-  const { scene, nameComponentManager, camera, view } = useFilamentContext();
+  const { scene, nameComponentManager, camera, view, choreographer } = useFilamentContext();
+
+  // Pausa el dibujado mientras esta pestaña no está en primer plano (p.ej. la
+  // Tienda apilada por encima): la escena sigue montada (no se pierde ningún
+  // estado/entidad), pero no se gasta GPU dibujando fotogramas que no se ven.
+  const enFoco = useIsFocused();
+  useEffect(() => {
+    if (enFoco) choreographer.start();
+    else choreographer.stop();
+  }, [enFoco, choreographer]);
 
   // Añadir a la escena todas las entidades menos las zonas de toque
   useEffect(() => {
@@ -441,18 +586,47 @@ function Scene3DPocContent({
     return () => scene.removeEntities(visibles);
   }, [modelAsset, scene]);
 
+  // Mientras un tipo tenga una pieza de catálogo activa (ver
+  // PiezaCatalogoActiva más abajo), se quitan de la escena los nodos
+  // originales de ese tipo (NODOS_ESCENA_POR_TIPO) para que no se solapen con
+  // ella; al dejar de estar activa (o desmontar) se restauran.
+  const tiposActivos = Object.keys(piezasMascota).join(',');
+  useEffect(() => {
+    if (modelAsset == null) return;
+    const asset = modelAsset;
+    const ocultados: Entity[] = [];
+    for (const tipo of tiposActivos === '' ? [] : tiposActivos.split(',')) {
+      for (const nodo of NODOS_ESCENA_POR_TIPO[tipo] ?? []) {
+        const entity = asset.getFirstEntityByName(nodo);
+        if (entity != null) ocultados.push(entity);
+      }
+    }
+    if (ocultados.length === 0) return;
+    scene.removeEntities(ocultados);
+    return () => scene.addEntities(ocultados);
+  }, [modelAsset, scene, tiposActivos]);
+
+  // Entity de cada pieza activa (la rellena PiezaCatalogoActiva cuando su glb
+  // ya cargó), por tipo; sin entrada tanto si no hay pieza elegida para ese
+  // tipo como si la elegida aún está cargando. Se usa para que Colores tiña
+  // la pieza (ver entidadesPorGrupo), no el material original de la escena.
+  const [entidadPorTipo, setEntidadPorTipo] = useState<Record<string, Entity>>({});
+  const asignarEntidadTipo = useCallback((tipo: string, entity: Entity | null) => {
+    setEntidadPorTipo((prev) => {
+      if (entity != null) return { ...prev, [tipo]: entity };
+      if (prev[tipo] == null) return prev;
+      const { [tipo]: _quitada, ...resto } = prev;
+      return resto;
+    });
+  }, []);
+
   const ultimoToque = useRef<{ nombre: string; hora: number } | null>(null);
   const manejarToqueEntidad = useCallback(
     (nombre: string) => {
-      // En Colores/Texturas/Cambiar, tocar un objeto siempre selecciona
-      // (nunca ejecuta su acción normal, aunque la tenga, p.ej. la Correa).
+      // En Colores/Texturas, tocar un objeto siempre selecciona (nunca
+      // ejecuta su acción normal, aunque la tenga, p.ej. la Correa).
       if (modo !== 'normal') {
-        const id =
-          modo === 'colores'
-            ? GRUPO_COLOR_POR_NODO[nombre]
-            : modo === 'texturas'
-              ? GRUPO_TEXTURA_POR_NODO[nombre]
-              : SLOT_CAMBIAR_POR_NODO[nombre];
+        const id = modo === 'colores' ? GRUPO_COLOR_POR_NODO[nombre] : GRUPO_TEXTURA_POR_NODO[nombre];
         onSeleccionEspecial(id ?? null, nombre);
         return;
       }
@@ -525,8 +699,18 @@ function Scene3DPocContent({
       }
       if (lista.length > 0) resultado[grupo] = lista;
     }
+    // Con una pieza de catálogo activa y ya cargada, su propio material (no
+    // el de la escena base) es el que debe teñir Colores.
+    for (const tipo in entidadPorTipo) {
+      const grupo = GRUPO_COLOR_POR_TIPO[tipo] ?? tipo;
+      resultado[grupo] = [{ entity: entidadPorTipo[tipo] }];
+    }
     return resultado;
-  }, [modelAsset]);
+  }, [modelAsset, entidadPorTipo]);
+
+  // Defectos de Restablecer en Colores (ver DEFECTO_LINEAL_POR_MATERIAL_EFECTIVO).
+  const defectoPorMaterial = DEFECTO_LINEAL_POR_MATERIAL_EFECTIVO;
+  const gruposForzadosBlanco = GRUPOS_FORZADOS_BLANCO_EN_MANGA;
 
   // Igual que entidadesPorGrupo, pero para los grupos de textura del
   // catálogo (ver catalogoTexturas): aquí cada entrada ya lleva el nombre
@@ -679,20 +863,42 @@ function Scene3DPocContent({
   return (
     <View style={styles.filamentView} {...panResponder.panHandlers}>
       <SceneCanvas model={modeloEstable} />
-      {cuadroEntity != null && texturaUri != null && (
+      {/* model.state === 'loaded': mientras el modelo se está (re)cargando no
+          se monta nada que sostenga un buffer de textura (ver "FilamentBuffer
+          has already been manually released" - el decodificado nativo puede
+          seguir leyendo un buffer después de que el componente que lo pidió
+          ya se desmontó si la carga se solapa con una recarga del modelo). */}
+      {model.state === 'loaded' && cuadroEntity != null && texturaUri != null && (
         <PanelNombreTextura entity={cuadroEntity} uri={texturaUri} />
       )}
       {Object.keys(entidadesPorGrupo).length > 0 && (
-        <ColoresPersonalizados entidadesPorGrupo={entidadesPorGrupo} colores={coloresMascota} />
+        <ColoresPersonalizados
+          entidadesPorGrupo={entidadesPorGrupo}
+          colores={coloresMascota}
+          defectoPorMaterial={defectoPorMaterial}
+          gruposForzadosBlanco={gruposForzadosBlanco}
+        />
       )}
       {/* Solo se monta (y por tanto se aplica algo) para un grupo si hay una
           textura guardada/elegida en esta sesión: si no hay nada guardado, el
           glb ya trae su textura por defecto y no hace falta tocar nada. */}
-      {Object.entries(texturasMascota).map(([grupo, texturaId]) => {
-        const entidades = entidadesPorGrupoTextura[grupo];
-        if (entidades == null) return null;
-        return <TexturaPersonalizada key={grupo} entidades={entidades} texturaId={texturaId} />;
-      })}
+      {model.state === 'loaded' &&
+        Object.entries(texturasMascota).map(([grupo, texturaId]) => {
+          const entidades = entidadesPorGrupoTextura[grupo];
+          if (entidades == null) return null;
+          return <TexturaPersonalizada key={grupo} entidades={entidades} texturaId={texturaId} />;
+        })}
+      {/* key={tipo:piezaId}: cambiar de pieza (o de tipo) desmonta la
+          instancia anterior (libera su asset/buffer) y monta una nueva, en
+          vez de reutilizar una con un `source` distinto. */}
+      {Object.entries(piezasMascota).map(([tipo, piezaId]) => (
+        <PiezaCatalogoActiva
+          key={`${tipo}:${piezaId}`}
+          tipo={tipo}
+          piezaId={piezaId}
+          onEntidadLista={asignarEntidadTipo}
+        />
+      ))}
     </View>
   );
 }
@@ -738,6 +944,7 @@ const NAVEGACION_POR_ACCION: Record<string, (navigation: any) => void> = {
 
 export function Scene3DPocScreen() {
   const navigation = useNavigation();
+  const route = useRoute<RouteProp<TabParamList, 'Scene3DPoc'>>();
   const insets = useSafeAreaInsets();
   const [ultimo, setUltimo] = useState('Toca un objeto');
   const { recordDroppingUseCase, gpsService, checkIntestinalHealthAlertUseCase, updatePetUseCase } =
@@ -748,48 +955,141 @@ export function Scene3DPocScreen() {
   const [isNameEditVisible, setIsNameEditVisible] = useState(false);
   const [isSavingName, setIsSavingName] = useState(false);
 
-  // --- Modos "Colores", "Texturas" y "Cambiar" (accesorios, Fase 2) ---
-  const [modo, setModo] = useState<'normal' | 'colores' | 'texturas' | 'cambiar'>('normal');
+  // --- Modos "Colores" y "Texturas" (el antiguo "Cambiar" es ahora la Tienda) ---
+  const [modo, setModo] = useState<'normal' | 'colores' | 'texturas'>('normal');
   const [grupoColorActivo, setGrupoColorActivo] = useState<string | null>(null);
   const [grupoTexturaActivo, setGrupoTexturaActivo] = useState<string | null>(null);
-  const [slotCambiarActivo, setSlotCambiarActivo] = useState<string | null>(null);
   const [coloresMascota, setColoresMascota] = useState<Record<string, string>>({});
   const [texturasMascota, setTexturasMascota] = useState<Record<string, string>>({});
+  // Grupos marcados como elegidos EN ESTA SESION (ver GRUPOS_TEXTURA_SOLO_SESION):
+  // se reinicia solo al volver a abrir la app, nunca se persiste.
+  const [texturasElegidasEnSesion, setTexturasElegidasEnSesion] = useState<Record<string, true>>({});
+  // tipo (cama, mueble...) -> id_pieza elegido, solo cuando es distinto de la
+  // pieza original de la escena.
+  const [piezasMascota, setPiezasMascota] = useState<Record<string, string>>({});
+  // ids (con namespace) ya comprados en la Tienda: limita qué colores/
+  // texturas se ofrecen aquí (ver Colores/Texturas más abajo).
+  const [compradosMascota, setCompradosMascota] = useState<string[]>([]);
+  // Lo que se está "probando" desde la Tienda (ver PruebaTienda): se lee
+  // directo del param de navegación (no hace falta copiarlo a estado propio)
+  // y se aplica por encima de lo guardado hasta Confirmar (se guarda y se
+  // cobra si hace falta) o Deshacer (se descarta, no se guarda nada); ambos
+  // lo limpian con navigation.setParams.
+  const prueba: PruebaTienda | null = route.params?.prueba ?? null;
 
-  // color y textura viven en el mismo almacén ({color, texturaId} por grupo:
-  // ver sceneColorStorage), pero se reparten en dos mapas planos en el
-  // estado porque cada uno alimenta un componente de aplicación distinto
-  // (ColoresPersonalizados / TexturaPersonalizada).
+  // Solo tiene entradas para los grupos con una textura "color_propio" activa
+  // (ver defectoHexPorTexturaActiva); el resto de grupos no se tocan aquí.
+  // texturasMascota filtrado (ver GRUPOS_TEXTURA_SOLO_SESION): una textura
+  // guardada de una sesión anterior no cuenta hasta que se elige de nuevo aquí mismo.
+  const texturasMascotaVisibles = useMemo(() => {
+    const resultado = { ...texturasMascota };
+    for (const grupo of GRUPOS_TEXTURA_SOLO_SESION) {
+      if (!texturasElegidasEnSesion[grupo]) delete resultado[grupo];
+    }
+    return resultado;
+  }, [texturasMascota, texturasElegidasEnSesion]);
+
+  const defectoHexPorGrupoColor = useMemo(
+    () => defectoHexPorTexturaActiva(texturasMascotaVisibles),
+    [texturasMascotaVisibles]
+  );
+  // coloresMascota + esos valores por defecto donde no hay colorElegido (o se
+  // acaba de Restablecer): así ni la escena ni la vista previa del panel usan
+  // el color propio del material cuando hay una textura "color_propio" o una
+  // pieza de catálogo activas (cada pieza trae su propio color_defecto, hex,
+  // en el catálogo).
+  const coloresMascotaEfectivos = useMemo(() => {
+    const resultado = { ...coloresMascota };
+    for (const grupo in defectoHexPorGrupoColor) {
+      const actual = resultado[grupo];
+      if (actual == null || actual === RESTABLECER) resultado[grupo] = defectoHexPorGrupoColor[grupo];
+    }
+    for (const tipo in piezasMascota) {
+      const pieza = PIEZA_POR_ID[piezasMascota[tipo]];
+      if (pieza == null) continue;
+      const grupo = GRUPO_COLOR_POR_TIPO[tipo] ?? tipo;
+      const actual = resultado[grupo];
+      if (actual == null || actual === RESTABLECER) resultado[grupo] = pieza.color_defecto;
+    }
+    return resultado;
+  }, [coloresMascota, defectoHexPorGrupoColor, piezasMascota]);
+
+  // Con una "prueba" activa (ver TiendaScreen -> "Probar"), se superpone a lo
+  // ya guardado sin tocar el almacén hasta Confirmar/Deshacer.
+  const coloresConPrueba = useMemo(() => {
+    if (prueba?.tipoAplicacion !== 'color') return coloresMascotaEfectivos;
+    return { ...coloresMascotaEfectivos, [prueba.grupo]: prueba.valor };
+  }, [coloresMascotaEfectivos, prueba]);
+  const texturasConPrueba = useMemo(() => {
+    if (prueba?.tipoAplicacion !== 'textura') return texturasMascotaVisibles;
+    return { ...texturasMascotaVisibles, [prueba.grupo]: prueba.valor };
+  }, [texturasMascotaVisibles, prueba]);
+  const piezasConPrueba = useMemo(() => {
+    if (prueba?.tipoAplicacion !== 'pieza') return piezasMascota;
+    const resultado = { ...piezasMascota };
+    // glb:null = pieza original de la escena: no es una "sustitución", así
+    // que se quita cualquier override en vez de guardar un id sin glb.
+    if (PIEZA_POR_ID[prueba.valor]?.glb != null) resultado[prueba.grupo] = prueba.valor;
+    else delete resultado[prueba.grupo];
+    return resultado;
+  }, [piezasMascota, prueba]);
+
+  // color, textura y pieza viven en el mismo almacén ({color, texturaId,
+  // piezaId} por grupo: ver sceneColorStorage), pero se reparten en mapas
+  // distintos en el estado porque cada uno alimenta un componente de
+  // aplicación distinto (ColoresPersonalizados / TexturaPersonalizada /
+  // PiezaCatalogoActiva). Una pieza solo cuenta como "activa" si de verdad
+  // sustituye a la original (tiene su propio glb); así una Tienda que guarde
+  // explícitamente la pieza "de serie" no hace que se oculte el nodo original.
   const repartirPersonalizacion = (grupos: Record<string, PersonalizacionGrupo>) => {
     const colores: Record<string, string> = {};
     const texturas: Record<string, string> = {};
+    const piezas: Record<string, string> = {};
     for (const grupo in grupos) {
       if (grupos[grupo].color != null) colores[grupo] = grupos[grupo].color as string;
       if (grupos[grupo].texturaId != null) texturas[grupo] = grupos[grupo].texturaId as string;
+      const piezaId = grupos[grupo].piezaId;
+      if (piezaId != null && PIEZA_POR_ID[piezaId]?.glb != null) piezas[grupo] = piezaId;
     }
     setColoresMascota(colores);
     setTexturasMascota(texturas);
+    setPiezasMascota(piezas);
   };
 
-  useEffect(() => {
-    const petId = activePet?.id;
-    (petId == null ? Promise.resolve({}) : obtenerPersonalizacionMascota(petId))
-      .then(repartirPersonalizacion)
-      .catch((error) => console.warn('[POC3D] No se pudo cargar la personalización guardada:', error));
-  }, [activePet?.id]);
+  // Se recarga en cada enfoque (no solo al montar) para que, al volver de la
+  // Tienda (apilada por encima, sin desmontar esta pantalla), se vean ya las
+  // compras/equipamientos hechos allí.
+  useFocusEffect(
+    useCallback(() => {
+      const petId = activePet?.id;
+      if (petId == null) {
+        repartirPersonalizacion({});
+        setCompradosMascota([]);
+        return;
+      }
+      obtenerPersonalizacionMascota(petId)
+        .then(repartirPersonalizacion)
+        .catch((error) => console.warn('[POC3D] No se pudo cargar la personalización guardada:', error));
+      obtenerEstadoTienda(petId)
+        .then((estado) => setCompradosMascota(estado.comprados))
+        .catch((error) => console.warn('[POC3D] No se pudo cargar el estado de la tienda:', error));
+    }, [activePet?.id])
+  );
 
-  // Sale de Colores/Texturas/Cambiar y cierra cualquier panel abierto: al
-  // dejar de editar (botón otra vez, 10s sin tocar nada, o salir de la
-  // pantalla) no se queda pegado en el modo, hay que volver a pulsar el
-  // botón para seguir editando.
+  // Vista previa del color (panel de Colores): Cama/Mueble/Alfombra/Plato se
+  // ven blancos por defecto (ver ASPECTO_ORIGINAL_POR_GRUPO_EFECTIVO).
+  const aspectoOriginalPorGrupo = ASPECTO_ORIGINAL_POR_GRUPO_EFECTIVO;
+
+  // Sale de Colores/Texturas y cierra cualquier panel abierto: al dejar de
+  // editar (botón otra vez, 10s sin tocar nada, o salir de la pantalla) no se
+  // queda pegado en el modo, hay que volver a pulsar el botón para seguir editando.
   const salirModoEdicion = useCallback(() => {
     setModo('normal');
     setGrupoColorActivo(null);
     setGrupoTexturaActivo(null);
-    setSlotCambiarActivo(null);
   }, []);
 
-  const alternarModo = (nuevo: 'colores' | 'texturas' | 'cambiar') => {
+  const alternarModo = (nuevo: 'colores' | 'texturas') => {
     if (modo === nuevo) {
       salirModoEdicion();
       return;
@@ -797,7 +1097,6 @@ export function Scene3DPocScreen() {
     setModo(nuevo);
     setGrupoColorActivo(null);
     setGrupoTexturaActivo(null);
-    setSlotCambiarActivo(null);
   };
 
   // 10s sin ninguna interacción (cambiar de panel, elegir color/textura,
@@ -808,11 +1107,11 @@ export function Scene3DPocScreen() {
     if (modo === 'normal') return;
     const temporizador = setTimeout(salirModoEdicion, 10_000);
     return () => clearTimeout(temporizador);
-  }, [modo, grupoColorActivo, grupoTexturaActivo, slotCambiarActivo, coloresMascota, texturasMascota, salirModoEdicion]);
+  }, [modo, grupoColorActivo, grupoTexturaActivo, coloresMascota, texturasMascota, salirModoEdicion]);
 
-  // Al salir de la pantalla (otra pestaña, p.ej. Paseo) sin haber pulsado el
-  // botón de nuevo, también se sale del modo de edición; si no, al volver a
-  // POC 3D se seguía en Colores/Texturas/Cambiar sin ningún aviso visible.
+  // Al salir de la pantalla (otra pestaña, o la Tienda apilada por encima)
+  // sin haber pulsado el botón de nuevo, también se sale del modo de edición;
+  // si no, al volver a POC 3D se seguía en Colores/Texturas sin ningún aviso visible.
   useFocusEffect(
     useCallback(() => {
       return () => salirModoEdicion();
@@ -833,12 +1132,6 @@ export function Scene3DPocScreen() {
           return;
         }
         setGrupoTexturaActivo(id);
-      } else if (modo === 'cambiar') {
-        if (id == null) {
-          setUltimo(`${nombreNodo} no se puede cambiar`);
-          return;
-        }
-        setSlotCambiarActivo(id);
       }
     },
     [modo]
@@ -870,9 +1163,11 @@ export function Scene3DPocScreen() {
 
   const elegirTextura = async (texturaId: string) => {
     if (activePet == null || grupoTexturaActivo == null) return;
+    const grupo = grupoTexturaActivo;
     try {
-      const actualizado = await guardarTexturaMascota(activePet.id, grupoTexturaActivo, texturaId);
+      const actualizado = await guardarTexturaMascota(activePet.id, grupo, texturaId);
       repartirPersonalizacion(actualizado);
+      setTexturasElegidasEnSesion((prev) => ({ ...prev, [grupo]: true }));
     } catch (error) {
       console.error('Error al guardar la textura personalizada:', error);
       Alert.alert('No se pudo guardar', 'Ocurrió un problema al guardar la textura.');
@@ -887,11 +1182,45 @@ export function Scene3DPocScreen() {
     // Repinta ya con el id real de la textura por defecto; no hace falta
     // guardar nada porque el glb ya trae esa textura de fábrica.
     setTexturasMascota((prev) => ({ ...prev, [grupo]: defecto }));
+    setTexturasElegidasEnSesion((prev) => ({ ...prev, [grupo]: true }));
     try {
       await borrarTexturaMascota(activePet.id, grupo);
     } catch (error) {
       console.error('Error al restablecer la textura personalizada:', error);
     }
+  };
+
+  // Confirma lo que se está probando (ver PruebaTienda): cobra los puntos si
+  // hacía falta (comprarItemTienda no cobra dos veces si ya estaba comprado)
+  // y guarda la elección en el almacén de personalización de siempre.
+  const confirmarPrueba = async () => {
+    if (activePet == null || prueba == null) return;
+    const { itemId, precioPuntos, tipoAplicacion, grupo, valor } = prueba;
+    try {
+      if (precioPuntos > 0) {
+        const estado = await comprarItemTienda(activePet.id, itemId, precioPuntos);
+        setCompradosMascota(estado.comprados);
+      }
+      const actualizado =
+        tipoAplicacion === 'color'
+          ? await guardarColorMascota(activePet.id, grupo, valor)
+          : tipoAplicacion === 'textura'
+            ? await guardarTexturaMascota(activePet.id, grupo, valor)
+            : await guardarPiezaMascota(activePet.id, grupo, valor);
+      repartirPersonalizacion(actualizado);
+      if (tipoAplicacion === 'textura') setTexturasElegidasEnSesion((prev) => ({ ...prev, [grupo]: true }));
+      navigation.setParams({ prueba: undefined } as never);
+    } catch (error) {
+      console.error('Error al confirmar la prueba de la tienda:', error);
+      Alert.alert('No se pudo confirmar', error instanceof Error ? error.message : 'Ocurrió un problema.');
+    }
+  };
+
+  const deshacerPrueba = () => navigation.setParams({ prueba: undefined } as never);
+
+  const irATienda = () => {
+    salirModoEdicion();
+    (navigation as any).navigate('Tienda');
   };
 
   // Mismo caso de uso que ProfileScreen.handleSaveDropping; aquí no hay listas
@@ -974,6 +1303,16 @@ export function Scene3DPocScreen() {
     setUltimo(accion ? `${nombre} → ${accion}` : `${nombre} (decorativo)`);
   };
 
+  // Colores: solo los gratis + los ya comprados (ver catalogoColores), más
+  // Restablecer (siempre disponible, aparte, como botón propio).
+  const paletaColores = useMemo(
+    () =>
+      catalogoColores.colores
+        .filter((c) => c.gratis || compradosMascota.includes(idColor(c.id)))
+        .map((c) => c.hex),
+    [compradosMascota]
+  );
+
   return (
     <View style={styles.container}>
       {/* Encabezado fijo, igual al de ProfileScreen (icono + "PetTracker") */}
@@ -1001,13 +1340,8 @@ export function Scene3DPocScreen() {
             🧱 Texturas
           </Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.botonModo, modo === 'cambiar' && styles.botonModoActivo]}
-          onPress={() => alternarModo('cambiar')}
-        >
-          <Text style={[styles.botonModoTexto, modo === 'cambiar' && styles.botonModoTextoActivo]}>
-            🔄 Cambiar
-          </Text>
+        <TouchableOpacity style={styles.botonModo} onPress={irATienda}>
+          <Text style={styles.botonModoTexto}>🛍️ Tienda</Text>
         </TouchableOpacity>
       </View>
       <FilamentScene>
@@ -1018,21 +1352,40 @@ export function Scene3DPocScreen() {
           nombreListo={!cargandoPet && activePet != null}
           modo={modo}
           onSeleccionEspecial={onSeleccionEspecial}
-          coloresMascota={coloresMascota}
-          texturasMascota={texturasMascota}
+          coloresMascota={coloresConPrueba}
+          texturasMascota={texturasConPrueba}
+          piezasMascota={piezasConPrueba}
         />
       </FilamentScene>
-      <Text style={styles.accion}>{ultimo}</Text>
+      {prueba != null ? (
+        <View style={styles.barraPrueba}>
+          <Text style={styles.barraPruebaTexto}>Probando: pulsa Confirmar para quedártelo</Text>
+          <View style={styles.barraPruebaBotones}>
+            <TouchableOpacity style={styles.botonDeshacer} onPress={deshacerPrueba}>
+              <Text style={styles.botonDeshacerTexto}>Deshacer</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.botonConfirmar} onPress={confirmarPrueba}>
+              <Text style={styles.botonConfirmarTexto}>
+                {prueba.precioPuntos > 0 ? `Confirmar (${prueba.precioPuntos} pts)` : 'Confirmar'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : (
+        <Text style={styles.accion}>{ultimo}</Text>
+      )}
       {grupoColorActivo != null &&
         (() => {
           const grupo = grupoColorActivo;
           const tipo = TIPO_POR_GRUPO[grupo];
-          const guardado = coloresMascota[grupo];
-          // Sin color guardado (o recién restablecido): se marca como estado
-          // inicial su aspecto original (blanco en los "multiplicativos", que
-          // no tienen uno propio: no traen baseColorFactor en el glb).
+          // coloresMascotaEfectivos ya resuelve el blanco por defecto de una
+          // textura "color_propio" activa (ver defectoHexPorGrupoColor); si no
+          // aplica, cae en el aspecto original de siempre (multiplicativos sin
+          // baseColorFactor propio, o directamente ASPECTO_ORIGINAL_POR_GRUPO).
+          const guardado = coloresMascotaEfectivos[grupo];
           const colorActual =
-            guardado != null && guardado !== RESTABLECER ? guardado : ASPECTO_ORIGINAL_POR_GRUPO[grupo] ?? '#FFFFFF';
+            guardado != null && guardado !== RESTABLECER ? guardado : aspectoOriginalPorGrupo[grupo] ?? '#FFFFFF';
+          const texturaColorPropioActiva = defectoHexPorGrupoColor[grupo] != null;
           return (
             <View style={styles.panelInferior}>
               <View style={styles.panelCabecera}>
@@ -1052,8 +1405,13 @@ export function Scene3DPocScreen() {
               {tipo === 'multiplicativo' && (
                 <Text style={styles.avisoMultiplicativo}>Este objeto tiñe su color original</Text>
               )}
+              {texturaColorPropioActiva && (
+                <Text style={styles.avisoMultiplicativo}>
+                  Esta textura tiene color propio: el color actúa como filtro. Blanco muestra la original.
+                </Text>
+              )}
               <View style={styles.paletaFila}>
-                {PALETA_COLORES_OBJETOS.map((hex) => (
+                {paletaColores.map((hex) => (
                   <TouchableOpacity
                     key={hex}
                     style={[styles.swatch, { backgroundColor: hex }, colorActual === hex && styles.swatchSeleccionado]}
@@ -1068,8 +1426,15 @@ export function Scene3DPocScreen() {
         (() => {
           const grupo = grupoTexturaActivo;
           const defecto = catalogoTexturas.grupos[grupo]?.textura_defecto;
-          const actualId = texturasMascota[grupo] ?? defecto;
-          const opciones = catalogoTexturas.texturas.filter((t) => t.grupos.includes(grupo));
+          const actualId = texturasMascotaVisibles[grupo] ?? defecto;
+          // Simplificación (ver Tienda): solo "liso", la textura por defecto
+          // del grupo y las ya compradas para ese grupo.
+          const opciones = catalogoTexturas.texturas.filter(
+            (t) =>
+              t.en_app &&
+              t.grupos.includes(grupo) &&
+              (t.id === 'liso' || t.id === defecto || estaDesbloqueado(t.precio_puntos, idTextura(t.id), compradosMascota))
+          );
           return (
             <View style={styles.panelInferior}>
               <View style={styles.panelCabecera}>
@@ -1095,7 +1460,7 @@ export function Scene3DPocScreen() {
                     onPress={() => elegirTextura(t.id)}
                   >
                     <Image
-                      source={ARCHIVO_POR_TEXTURA_ID[t.id]}
+                      source={archivoPorTexturaId(t.id)}
                       style={[styles.miniaturaTextura, actualId === t.id && styles.miniaturaTexturaSeleccionada]}
                     />
                     <Text style={styles.nombreTextura}>{t.nombre}</Text>
@@ -1105,17 +1470,6 @@ export function Scene3DPocScreen() {
             </View>
           );
         })()}
-      {slotCambiarActivo != null && (
-        <View style={styles.panelInferior}>
-          <View style={styles.panelCabecera}>
-            <Text style={styles.panelTitulo}>Cambiar {slotCambiarActivo}</Text>
-            <TouchableOpacity onPress={() => setSlotCambiarActivo(null)}>
-              <Ionicons name="close" size={22} color="#333" />
-            </TouchableOpacity>
-          </View>
-          <Text style={styles.proximamente}>Pronto: catálogo</Text>
-        </View>
-      )}
       <DroppingFormModal
         visible={isDroppingVisible}
         isSubmitting={isSavingDropping}
@@ -1195,7 +1549,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#f0f0f0',
   },
   botonRestablecerTexto: { color: '#5E6A3B', fontWeight: '600', fontSize: 13 },
-  proximamente: { textAlign: 'center', color: '#666', fontSize: 15, paddingBottom: 4 },
   texturasFila: { flexDirection: 'row', gap: 16 },
   texturaOpcion: { alignItems: 'center', gap: 4 },
   miniaturaTextura: {
@@ -1207,4 +1560,27 @@ const styles = StyleSheet.create({
   },
   miniaturaTexturaSeleccionada: { borderColor: '#5E6A3B' },
   nombreTextura: { fontSize: 12, color: '#333' },
+  barraPrueba: {
+    backgroundColor: '#FFF8E1',
+    borderTopWidth: 1,
+    borderColor: '#E6D28A',
+    padding: 12,
+    gap: 8,
+  },
+  barraPruebaTexto: { textAlign: 'center', color: '#5E6A3B', fontWeight: '600' },
+  barraPruebaBotones: { flexDirection: 'row', gap: 10, justifyContent: 'center' },
+  botonDeshacer: {
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    backgroundColor: '#f0f0f0',
+  },
+  botonDeshacerTexto: { color: '#8B4A2B', fontWeight: '600' },
+  botonConfirmar: {
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    backgroundColor: '#5E6A3B',
+  },
+  botonConfirmarTexto: { color: '#fff', fontWeight: '600' },
 });

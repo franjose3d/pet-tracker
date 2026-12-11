@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "nota": "Colores de la escena. gratis=true: aparecen en el modo Colores. El resto, solo en la tienda. Precios provisionales. Además de estos, 'Restablecer' es siempre gratis.",
+  "colores": [
+    {
+      "id": "rojo",
+      "nombre": "Rojo",
+      "hex": "#E53935",
+      "precio_puntos": 0,
+      "gratis": true
+    },
+    {
+      "id": "azul",
+      "nombre": "Azul",
+      "hex": "#1E88E5",
+      "precio_puntos": 0,
+      "gratis": true
+    },
+    {
+      "id": "amarillo",
+      "nombre": "Amarillo",
+      "hex": "#FDD835",
+      "precio_puntos": 0,
+      "gratis": true
+    },
+    {
+      "id": "blanco",
+      "nombre": "Blanco",
+      "hex": "#FFFFFF",
+      "precio_puntos": 0,
+      "gratis": true
+    },
+    {
+      "id": "melocoton",
+      "nombre": "Melocotón",
+      "hex": "#F2B5A0",
+      "precio_puntos": 20,
+      "gratis": false
+    },
+    {
+      "id": "mantequilla",
+      "nombre": "Mantequilla",
+      "hex": "#F5D76E",
+      "precio_puntos": 20,
+      "gratis": false
+    },
+    {
+      "id": "menta",
+      "nombre": "Menta",
+      "hex": "#9FD3A1",
+      "precio_puntos": 20,
+      "gratis": false
+    },
+    {
+      "id": "celeste",
+      "nombre": "Celeste",
+      "hex": "#8DC3E8",
+      "precio_puntos": 20,
+      "gratis": false
+    },
+    {
+      "id": "lila",
+      "nombre": "Lila",
+      "hex": "#B9A2D8",
+      "precio_puntos": 20,
+      "gratis": false
+    },
+    {
+      "id": "rosa_empolvado",
+      "nombre": "Rosa empolvado",
+      "hex": "#D98C8C",
+      "precio_puntos": 20,
+      "gratis": false
+    },
+    {
+      "id": "arena",
+      "nombre": "Arena",
+      "hex": "#C8B6A0",
+      "precio_puntos": 20,
+      "gratis": false
+    },
+    {
+      "id": "verde",
+      "nombre": "Verde",
+      "hex": "#43A047",
+      "precio_puntos": 20,
+      "gratis": false
+    },
+    {
+      "id": "naranja",
+      "nombre": "Naranja",
+      "hex": "#FB8C00",
+      "precio_puntos": 20,
+      "gratis": false
+    },
+    {
+      "id": "rosa",
+      "nombre": "Rosa",
+      "hex": "#EC407A",
+      "precio_puntos": 20,
+      "gratis": false
+    },
+    {
+      "id": "morado",
+      "nombre": "Morado",
+      "hex": "#8E24AA",
+      "precio_puntos": 20,
+      "gratis": false
+    },
+    {
+      "id": "turquesa",
+      "nombre": "Turquesa",
+      "hex": "#00ACC1",
+      "precio_puntos": 20,
+      "gratis": false
+    },
+    {
+      "id": "marron",
+      "nombre": "Marrón",
+      "hex": "#6D4C41",
+      "precio_puntos": 20,
+      "gratis": false
+    },
+    {
+      "id": "gris",
+      "nombre": "Gris",
+      "hex": "#9E9E9E",
+      "precio_puntos": 20,
+      "gratis": false
+    },
+    {
+      "id": "negro",
+      "nombre": "Negro",
+      "hex": "#212121",
+      "precio_puntos": 20,
+      "gratis": false
+    }
+  ]
+}

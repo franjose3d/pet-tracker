@@ -9,10 +9,20 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 // fallo conocido por una columna que falta en la tabla remota (colorNombre);
 // esto queda solo en local hasta que exista una migración para subirlo.
 const KEY = '@pet_tracker_colores_escena_3d';
+// Clave aparte (no dentro de KEY) para el estado de la Tienda: así no hace
+// falta migrar la forma de los datos ya guardados en KEY (Record<petId,
+// Record<grupo, PersonalizacionGrupo>>) al añadir puntos/comprados.
+const KEY_TIENDA = '@pet_tracker_tienda_escena_3d';
+const PUNTOS_INICIALES = 500;
 
 export interface PersonalizacionGrupo {
   color?: string;
   texturaId?: string;
+  // Pieza de catálogo elegida para un slot "cambiar" (p.ej. "cama" ->
+  // id_pieza de catalogo-piezas.json). Clave de grupo distinta a la de color/
+  // textura (p.ej. "cama" en minúscula, igual que el campo "cambiable" de la
+  // escena), así que nunca pisa las entradas de color de "Cama".
+  piezaId?: string;
 }
 
 type MapaPorMascota = Record<string, Record<string, PersonalizacionGrupo>>;
@@ -36,12 +46,16 @@ async function escribirTodo(todo: MapaPorMascota): Promise<void> {
   }
 }
 
-function sinColor(entrada: PersonalizacionGrupo | undefined): PersonalizacionGrupo | undefined {
-  return entrada?.texturaId != null ? { texturaId: entrada.texturaId } : undefined;
-}
-
-function sinTextura(entrada: PersonalizacionGrupo | undefined): PersonalizacionGrupo | undefined {
-  return entrada?.color != null ? { color: entrada.color } : undefined;
+// Quita una sola clave de la entrada de un grupo y conserva las demás (p.ej.
+// borrar el color de un grupo no debe tocar su textura o pieza, y viceversa);
+// devuelve undefined si no queda ninguna clave, para borrar el grupo entero.
+function sinClave<K extends keyof PersonalizacionGrupo>(
+  entrada: PersonalizacionGrupo | undefined,
+  clave: K
+): PersonalizacionGrupo | undefined {
+  if (entrada == null) return undefined;
+  const { [clave]: _omitida, ...resto } = entrada;
+  return Object.keys(resto).length > 0 ? resto : undefined;
 }
 
 export async function obtenerPersonalizacionMascota(petId: string): Promise<Record<string, PersonalizacionGrupo>> {
@@ -67,7 +81,7 @@ export async function guardarColorMascota(
 export async function borrarColorMascota(petId: string, grupo: string): Promise<Record<string, PersonalizacionGrupo>> {
   const todo = await leerTodo();
   const grupos = { ...(todo[petId] ?? {}) };
-  const restante = sinColor(grupos[grupo]);
+  const restante = sinClave(grupos[grupo], 'color');
   if (restante == null) delete grupos[grupo];
   else grupos[grupo] = restante;
   todo[petId] = grupos;
@@ -96,10 +110,86 @@ export async function borrarTexturaMascota(
 ): Promise<Record<string, PersonalizacionGrupo>> {
   const todo = await leerTodo();
   const grupos = { ...(todo[petId] ?? {}) };
-  const restante = sinTextura(grupos[grupo]);
+  const restante = sinClave(grupos[grupo], 'texturaId');
   if (restante == null) delete grupos[grupo];
   else grupos[grupo] = restante;
   todo[petId] = grupos;
   await escribirTodo(todo);
   return grupos;
+}
+
+/** Guarda (o sobrescribe) la pieza elegida de un slot "cambiar" (p.ej. "cama"), y devuelve el mapa completo de esa mascota. */
+export async function guardarPiezaMascota(
+  petId: string,
+  grupo: string,
+  piezaId: string
+): Promise<Record<string, PersonalizacionGrupo>> {
+  const todo = await leerTodo();
+  const grupos = { ...(todo[petId] ?? {}) };
+  grupos[grupo] = { ...grupos[grupo], piezaId };
+  todo[petId] = grupos;
+  await escribirTodo(todo);
+  return grupos;
+}
+
+/** Quita la pieza elegida de un slot "cambiar" (vuelve a la pieza original de la escena). */
+export async function borrarPiezaMascota(
+  petId: string,
+  grupo: string
+): Promise<Record<string, PersonalizacionGrupo>> {
+  const todo = await leerTodo();
+  const grupos = { ...(todo[petId] ?? {}) };
+  const restante = sinClave(grupos[grupo], 'piezaId');
+  if (restante == null) delete grupos[grupo];
+  else grupos[grupo] = restante;
+  todo[petId] = grupos;
+  await escribirTodo(todo);
+  return grupos;
+}
+
+// --- Tienda: puntos simulados y compras (sin pagos reales ni backend) ---
+export interface EstadoTienda {
+  puntos: number;
+  comprados: string[];
+}
+
+type MapaTiendaPorMascota = Record<string, EstadoTienda>;
+
+async function leerTodoTienda(): Promise<MapaTiendaPorMascota> {
+  try {
+    const json = await AsyncStorage.getItem(KEY_TIENDA);
+    return json ? JSON.parse(json) : {};
+  } catch (error) {
+    console.error('No se pudo leer el estado de la tienda:', error);
+    return {};
+  }
+}
+
+async function escribirTodoTienda(todo: MapaTiendaPorMascota): Promise<void> {
+  try {
+    await AsyncStorage.setItem(KEY_TIENDA, JSON.stringify(todo));
+  } catch (error) {
+    console.error('No se pudo guardar el estado de la tienda:', error);
+    throw new Error('No se pudo guardar.');
+  }
+}
+
+export async function obtenerEstadoTienda(petId: string): Promise<EstadoTienda> {
+  const todo = await leerTodoTienda();
+  return todo[petId] ?? { puntos: PUNTOS_INICIALES, comprados: [] };
+}
+
+/**
+ * Compra un artículo (precio en puntos) si no lo tenía ya. Si ya estaba
+ * comprado, no cobra de nuevo. Lanza si no hay puntos suficientes.
+ */
+export async function comprarItemTienda(petId: string, itemId: string, precioPuntos: number): Promise<EstadoTienda> {
+  const todo = await leerTodoTienda();
+  const estado = todo[petId] ?? { puntos: PUNTOS_INICIALES, comprados: [] };
+  if (estado.comprados.includes(itemId)) return estado;
+  if (estado.puntos < precioPuntos) throw new Error('No tienes suficientes puntos.');
+  const nuevo: EstadoTienda = { puntos: estado.puntos - precioPuntos, comprados: [...estado.comprados, itemId] };
+  todo[petId] = nuevo;
+  await escribirTodoTienda(todo);
+  return nuevo;
 }

@@ -141,6 +141,11 @@ const DEFECTO_LINEAL_POR_MATERIAL: Record<string, [number, number, number, numbe
 // Blanco [1,1,1,1]: valor por defecto de glTF para un material sin
 // baseColorFactor propio (los "multiplicativos" de esta escena).
 const DEFECTO_LINEAL_BLANCO: [number, number, number, number] = [1, 1, 1, 1];
+// Contorno negro horneado de las piezas de catálogo (ver assets de camas):
+// cada glb trae "<id>_mat" (cuerpo, tenible) y este material fijo para el
+// trazo de contorno. ColoresPersonalizados nunca debe tocarlo (ni al teñir
+// ni al Restablecer ni al forzar blanco), o el contorno desaparecería.
+const MATERIAL_SIN_TINTE = 'Tinta_manga';
 
 function linealASRGB(c: number): number {
   return c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
@@ -406,6 +411,7 @@ function ColoresPersonalizados({
         const numPrimitivas = renderableManager.getPrimitiveCount(entity);
         for (let i = 0; i < numPrimitivas; i++) {
           const materialInstance = renderableManager.getMaterialInstanceAt(entity, i);
+          if (materialInstance.name === MATERIAL_SIN_TINTE) continue;
           if (soloMaterial != null && materialInstance.name !== soloMaterial) continue;
           materialInstance.setFloat4Parameter('baseColorFactor', DEFECTO_LINEAL_BLANCO);
         }
@@ -427,6 +433,7 @@ function ColoresPersonalizados({
         const numPrimitivas = renderableManager.getPrimitiveCount(entity);
         for (let i = 0; i < numPrimitivas; i++) {
           const materialInstance = renderableManager.getMaterialInstanceAt(entity, i);
+          if (materialInstance.name === MATERIAL_SIN_TINTE) continue;
           if (soloMaterial != null && materialInstance.name !== soloMaterial) continue;
           if (esRestablecer) {
             const defecto = defectoPorMaterial[materialInstance.name] ?? DEFECTO_LINEAL_BLANCO;

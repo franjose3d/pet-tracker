@@ -31,6 +31,32 @@ const ARCHIVO_PIEZA: Record<string, number> = {
   prueba_cama_gato_4: require('../../../assets/3d/catalogo/camas/prueba_cama_gato_4.glb'),
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   prueba_cama_gato_0_simple: require('../../../assets/3d/catalogo/camas/prueba_cama_gato_0_simple.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cama_gato_0: require('../../../assets/3d/catalogo/camas/cama_gato_0.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cama_gato_1: require('../../../assets/3d/catalogo/camas/cama_gato_1.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cama_gato_2: require('../../../assets/3d/catalogo/camas/cama_gato_2.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cama_gato_3: require('../../../assets/3d/catalogo/camas/cama_gato_3.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cama_gato_4: require('../../../assets/3d/catalogo/camas/cama_gato_4.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cama_mixta_0: require('../../../assets/3d/catalogo/camas/cama_mixta_0.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cama_mixta_1: require('../../../assets/3d/catalogo/camas/cama_mixta_1.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cama_mixta_2: require('../../../assets/3d/catalogo/camas/cama_mixta_2.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cama_perro_2: require('../../../assets/3d/catalogo/camas/cama_perro_2.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cama_perro_3: require('../../../assets/3d/catalogo/camas/cama_perro_3.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cama_perro_4: require('../../../assets/3d/catalogo/camas/cama_perro_4.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cama_perro_5: require('../../../assets/3d/catalogo/camas/cama_perro_5.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cama_perro_6: require('../../../assets/3d/catalogo/camas/cama_perro_6.glb'),
 };
 export { ARCHIVO_PIEZA };
 
@@ -112,6 +138,19 @@ export const COLOR_POR_ID: Record<string, (typeof catalogoColores.colores)[numbe
 const MINIATURA_POR_RUTA: Record<string, number> = {
   'miniaturas/arenero_actual.png': require('../../../assets/3d/miniaturas/arenero_actual.png'),
   'miniaturas/cama_actual.png': require('../../../assets/3d/miniaturas/cama_actual.png'),
+  'miniaturas/cama_gato_0.png': require('../../../assets/3d/miniaturas/cama_gato_0.png'),
+  'miniaturas/cama_gato_1.png': require('../../../assets/3d/miniaturas/cama_gato_1.png'),
+  'miniaturas/cama_gato_2.png': require('../../../assets/3d/miniaturas/cama_gato_2.png'),
+  'miniaturas/cama_gato_3.png': require('../../../assets/3d/miniaturas/cama_gato_3.png'),
+  'miniaturas/cama_gato_4.png': require('../../../assets/3d/miniaturas/cama_gato_4.png'),
+  'miniaturas/cama_mixta_0.png': require('../../../assets/3d/miniaturas/cama_mixta_0.png'),
+  'miniaturas/cama_mixta_1.png': require('../../../assets/3d/miniaturas/cama_mixta_1.png'),
+  'miniaturas/cama_mixta_2.png': require('../../../assets/3d/miniaturas/cama_mixta_2.png'),
+  'miniaturas/cama_perro_2.png': require('../../../assets/3d/miniaturas/cama_perro_2.png'),
+  'miniaturas/cama_perro_3.png': require('../../../assets/3d/miniaturas/cama_perro_3.png'),
+  'miniaturas/cama_perro_4.png': require('../../../assets/3d/miniaturas/cama_perro_4.png'),
+  'miniaturas/cama_perro_5.png': require('../../../assets/3d/miniaturas/cama_perro_5.png'),
+  'miniaturas/cama_perro_6.png': require('../../../assets/3d/miniaturas/cama_perro_6.png'),
   'miniaturas/correa_actual.png': require('../../../assets/3d/miniaturas/correa_actual.png'),
   'miniaturas/cuadro_actual.png': require('../../../assets/3d/miniaturas/cuadro_actual.png'),
   'miniaturas/moqueta_huesos.png': require('../../../assets/3d/miniaturas/moqueta_huesos.png'),

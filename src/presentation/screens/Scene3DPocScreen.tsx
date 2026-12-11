@@ -1,5 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, PanResponder, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  Alert,
+  Image,
+  PanResponder,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { RouteProp, useFocusEffect, useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,7 +23,6 @@ import {
   FilamentView,
   ModelRenderer,
   RenderCallbackContext,
-  Skybox,
   useBuffer,
   useFilamentContext,
   useModel,
@@ -26,10 +35,12 @@ import { useActivePet } from '../context/ActivePetContext';
 import { pintarPanelNombre } from '../utils/petNamePanelTexture';
 import { TabParamList } from '../navigation/TabParamList';
 import {
+  archivoPorFondoId,
   archivoPorTexturaId,
   ARCHIVO_PIEZA,
   catalogoColores,
   catalogoTexturas,
+  FONDO_DEFECTO,
   GRUPO_COLOR_POR_TIPO,
   NODOS_ESCENA_POR_TIPO,
   PIEZA_POR_ID,
@@ -44,9 +55,11 @@ import {
   borrarTexturaMascota,
   comprarItemTienda,
   guardarColorMascota,
+  guardarFondoMascota,
   guardarPiezaMascota,
   guardarTexturaMascota,
   obtenerEstadoTienda,
+  obtenerFondoMascota,
   obtenerPersonalizacionMascota,
   PersonalizacionGrupo,
 } from '../utils/sceneColorStorage';
@@ -309,9 +322,11 @@ const SceneCanvas = React.memo(function SceneCanvas({
   model: ReturnType<typeof useModel>;
 }) {
   return (
+    // Sin Skybox: FilamentView queda transparente (enableTransparentRendering,
+    // true por defecto) y se ve el fondo de la Tienda (Image o color liso)
+    // pintado detrás, a nivel de toda la pantalla (ver archivoFondo en
+    // Scene3DPocScreen, más abajo).
     <FilamentView style={styles.filamentView}>
-      {/* Fondo gris claro de estudio (estilo opción 4) */}
-      <Skybox colorInHex="#E6E6E6" />
       <DefaultLight />
       <Light type="directional" intensity={20_000} colorKelvin={6_500} direction={[-0.6, -1, -0.8]} />
       <ModelRenderer model={model} />
@@ -325,9 +340,11 @@ const BASE_YAW = -1.69; // rad, alrededor del eje Y
 const BASE_PITCH = 0.46; // rad, inclinación hacia abajo
 const SWAY_YAW = 0.05; // ±~3° de balanceo automático
 const SWAY_PITCH = 0.02; // ±~1° de balanceo vertical
-const DIST_INICIAL = 2.6; // metros
+// DIST_INICIAL algo mayor que antes (2.6) para que la escena se vea un poco
+// más pequeña y deje ver más fondo de la Tienda alrededor (ver archivoFondo).
+const DIST_INICIAL = 3.2; // metros
 const DIST_MIN = 1.0; // zoom máximo (de cerca, bien)
-const DIST_MAX = 3.0; // zoom mínimo (de lejos no hace falta tanto)
+const DIST_MAX = 3.6; // zoom mínimo (de lejos no hace falta tanto)
 const FOCAL_MM = 28;
 // Paneo con 1 dedo: acotado para no perder el encuadre frontal (antes, con
 // órbita libre, la cámara podía quedar boca abajo y tapar la correa), pero con
@@ -335,6 +352,9 @@ const FOCAL_MM = 28;
 const PAN_YAW_LIMIT = 0.45; // rad, ±~26°
 const PAN_PITCH_LIMIT = 0.22; // rad, ±~13°
 const PAN_SPEED = 0.0025;
+// Fondo "gris" de la Tienda (id FONDO_DEFECTO): color liso, el mismo que
+// pintaba el Skybox antes de que los fondos de imagen existieran.
+const COLOR_FONDO_GRIS = '#E6E6E6';
 // Las acciones requieren doble toque sobre el mismo objeto (un solo toque es
 // muy fácil de disparar sin querer al panear/hacer zoom cerca de un objeto).
 const DOBLE_TOQUE_MS = 400;
@@ -1034,6 +1054,11 @@ export function Scene3DPocScreen() {
   const navigation = useNavigation();
   const route = useRoute<RouteProp<TabParamList, 'Scene3DPoc'>>();
   const insets = useSafeAreaInsets();
+  // Dimensiones explícitas para el fondo de la Tienda (ver archivoFondo más
+  // abajo): en Android, un <Image> con require() estático dentro de un árbol
+  // con flex anidado puede salir a su tamaño NATURAL en vez de llenar
+  // StyleSheet.absoluteFill, así que se le da width/height en píxeles.
+  const { width: anchoVentana, height: altoVentana } = useWindowDimensions();
   const [ultimo, setUltimo] = useState('Toca un objeto');
   const { recordDroppingUseCase, gpsService, checkIntestinalHealthAlertUseCase, updatePetUseCase } =
     useDependencies();
@@ -1055,6 +1080,9 @@ export function Scene3DPocScreen() {
   // tipo (cama, mueble...) -> id_pieza elegido, solo cuando es distinto de la
   // pieza original de la escena.
   const [piezasMascota, setPiezasMascota] = useState<Record<string, string>>({});
+  // Fondo de la Tienda elegido para esta mascota (ver sceneColorStorage:
+  // almacén propio, no es "por grupo" como color/textura/pieza).
+  const [fondoMascota, setFondoMascota] = useState<string>(FONDO_DEFECTO);
   // ids (con namespace) ya comprados en la Tienda: limita qué colores/
   // texturas se ofrecen aquí (ver Colores/Texturas más abajo).
   const [compradosMascota, setCompradosMascota] = useState<string[]>([]);
@@ -1122,6 +1150,13 @@ export function Scene3DPocScreen() {
     else delete resultado[prueba.grupo];
     return resultado;
   }, [piezasMascota, prueba]);
+  const fondoConPrueba = useMemo(() => {
+    if (prueba?.tipoAplicacion !== 'fondo') return fondoMascota;
+    return prueba.valor;
+  }, [fondoMascota, prueba]);
+  // null para "gris" (o cualquier id no reconocido): se pinta un color liso
+  // en vez de una imagen (ver el fondo del área de la escena, más abajo).
+  const archivoFondo = useMemo(() => archivoPorFondoId(fondoConPrueba), [fondoConPrueba]);
 
   // color, textura y pieza viven en el mismo almacén ({color, texturaId,
   // piezaId} por grupo: ver sceneColorStorage), pero se reparten en mapas
@@ -1154,6 +1189,7 @@ export function Scene3DPocScreen() {
       if (petId == null) {
         repartirPersonalizacion({});
         setCompradosMascota([]);
+        setFondoMascota(FONDO_DEFECTO);
         return;
       }
       obtenerPersonalizacionMascota(petId)
@@ -1162,6 +1198,9 @@ export function Scene3DPocScreen() {
       obtenerEstadoTienda(petId)
         .then((estado) => setCompradosMascota(estado.comprados))
         .catch((error) => console.warn('[POC3D] No se pudo cargar el estado de la tienda:', error));
+      obtenerFondoMascota(petId)
+        .then(setFondoMascota)
+        .catch((error) => console.warn('[POC3D] No se pudo cargar el fondo guardado:', error));
     }, [activePet?.id])
   );
 
@@ -1290,14 +1329,19 @@ export function Scene3DPocScreen() {
         const estado = await comprarItemTienda(activePet.id, itemId, precioPuntos);
         setCompradosMascota(estado.comprados);
       }
-      const actualizado =
-        tipoAplicacion === 'color'
-          ? await guardarColorMascota(activePet.id, grupo, valor)
-          : tipoAplicacion === 'textura'
-            ? await guardarTexturaMascota(activePet.id, grupo, valor)
-            : await guardarPiezaMascota(activePet.id, grupo, valor);
-      repartirPersonalizacion(actualizado);
-      if (tipoAplicacion === 'textura') setTexturasElegidasEnSesion((prev) => ({ ...prev, [grupo]: true }));
+      if (tipoAplicacion === 'fondo') {
+        await guardarFondoMascota(activePet.id, valor);
+        setFondoMascota(valor);
+      } else {
+        const actualizado =
+          tipoAplicacion === 'color'
+            ? await guardarColorMascota(activePet.id, grupo, valor)
+            : tipoAplicacion === 'textura'
+              ? await guardarTexturaMascota(activePet.id, grupo, valor)
+              : await guardarPiezaMascota(activePet.id, grupo, valor);
+        repartirPersonalizacion(actualizado);
+        if (tipoAplicacion === 'textura') setTexturasElegidasEnSesion((prev) => ({ ...prev, [grupo]: true }));
+      }
       navigation.setParams({ prueba: undefined } as never);
     } catch (error) {
       console.error('Error al confirmar la prueba de la tienda:', error);
@@ -1423,12 +1467,36 @@ export function Scene3DPocScreen() {
 
   return (
     <View style={styles.container}>
+      {/* Fondo de la Tienda a pantalla completa, detrás de TODO (cabecera
+          incluida: empieza en y=0, bajo la barra de estado). Dimensiones
+          explícitas (no solo StyleSheet.absoluteFill): en Android un <Image>
+          con require() estático, dentro de este árbol con flex anidado
+          (container > areaEscena > FilamentScene > Scene3DPocContent), puede
+          salir a su tamaño natural en vez de llenar el 100% del padre. */}
+      {archivoFondo != null ? (
+        <Image
+          source={archivoFondo}
+          resizeMode="cover"
+          style={{ position: 'absolute', top: 0, left: 0, width: anchoVentana, height: altoVentana }}
+        />
+      ) : (
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: anchoVentana,
+            height: altoVentana,
+            backgroundColor: COLOR_FONDO_GRIS,
+          }}
+        />
+      )}
       {/* Encabezado fijo, igual al de ProfileScreen (icono + "PetTracker") */}
-      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
+      <View style={[styles.header, styles.pildora, { paddingTop: insets.top + 10 }]}>
         <Ionicons name="paw" size={20} color="#5E6A3B" />
         <Text style={styles.headerTitle}>PetTracker</Text>
       </View>
-      <Text style={styles.label}>
+      <Text style={[styles.label, styles.pildora]}>
         {modo === 'normal'
           ? '2 dedos: zoom · doble toque: acción'
           : 'Toca un objeto para seleccionarlo'}
@@ -1452,49 +1520,51 @@ export function Scene3DPocScreen() {
           <Text style={styles.botonModoTexto}>🛍️ Tienda</Text>
         </TouchableOpacity>
       </View>
-      <FilamentScene>
-        <Scene3DPocContent
-          onAccion={onAccion}
-          nombreMascota={activePet?.name ?? ''}
-          colorNombre={activePet?.colorNombre ?? COLOR_NOMBRE_DEFECTO}
-          nombreListo={!cargandoPet && activePet != null}
-          modo={modo}
-          onSeleccionEspecial={onSeleccionEspecial}
-          coloresMascota={coloresConPrueba}
-          texturasMascota={texturasConPrueba}
-          piezasMascota={piezasConPrueba}
-          petId={activePet?.id ?? ''}
-          permiteSwipeMascota={pets.length > 1 && prueba == null}
-          onSwipeMascota={cambiarMascota}
-        />
-      </FilamentScene>
-      {pets.length > 1 && (
-        <View style={styles.selectorMascotas}>
-          <View style={styles.puntosMascotas}>
-            {pets.map((p) => (
-              <View key={p.id} style={[styles.puntoMascota, p.id === activePet?.id && styles.puntoMascotaActivo]} />
-            ))}
+      <View style={styles.areaEscena}>
+        <FilamentScene>
+          <Scene3DPocContent
+            onAccion={onAccion}
+            nombreMascota={activePet?.name ?? ''}
+            colorNombre={activePet?.colorNombre ?? COLOR_NOMBRE_DEFECTO}
+            nombreListo={!cargandoPet && activePet != null}
+            modo={modo}
+            onSeleccionEspecial={onSeleccionEspecial}
+            coloresMascota={coloresConPrueba}
+            texturasMascota={texturasConPrueba}
+            piezasMascota={piezasConPrueba}
+            petId={activePet?.id ?? ''}
+            permiteSwipeMascota={pets.length > 1 && prueba == null}
+            onSwipeMascota={cambiarMascota}
+          />
+        </FilamentScene>
+        {pets.length > 1 && (
+          <View style={[styles.selectorMascotas, styles.pildora]}>
+            <View style={styles.puntosMascotas}>
+              {pets.map((p) => (
+                <View key={p.id} style={[styles.puntoMascota, p.id === activePet?.id && styles.puntoMascotaActivo]} />
+              ))}
+            </View>
+            <Text style={styles.nombreMascotaSelector}>{activePet?.name ?? ''}</Text>
           </View>
-          <Text style={styles.nombreMascotaSelector}>{activePet?.name ?? ''}</Text>
-        </View>
-      )}
-      {prueba != null ? (
-        <View style={styles.barraPrueba}>
-          <Text style={styles.barraPruebaTexto}>Probando: pulsa Confirmar para quedártelo</Text>
-          <View style={styles.barraPruebaBotones}>
-            <TouchableOpacity style={styles.botonDeshacer} onPress={deshacerPrueba}>
-              <Text style={styles.botonDeshacerTexto}>Deshacer</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.botonConfirmar} onPress={confirmarPrueba}>
-              <Text style={styles.botonConfirmarTexto}>
-                {prueba.precioPuntos > 0 ? `Confirmar (${prueba.precioPuntos} pts)` : 'Confirmar'}
-              </Text>
-            </TouchableOpacity>
+        )}
+        {prueba != null ? (
+          <View style={styles.barraPrueba}>
+            <Text style={styles.barraPruebaTexto}>Probando: pulsa Confirmar para quedártelo</Text>
+            <View style={styles.barraPruebaBotones}>
+              <TouchableOpacity style={styles.botonDeshacer} onPress={deshacerPrueba}>
+                <Text style={styles.botonDeshacerTexto}>Deshacer</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.botonConfirmar} onPress={confirmarPrueba}>
+                <Text style={styles.botonConfirmarTexto}>
+                  {prueba.precioPuntos > 0 ? `Confirmar (${prueba.precioPuntos} pts)` : 'Confirmar'}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
-      ) : (
-        <Text style={styles.accion}>{ultimo}</Text>
-      )}
+        ) : (
+          <Text style={[styles.accion, styles.pildora]}>{ultimo}</Text>
+        )}
+      </View>
       {grupoColorActivo != null &&
         (() => {
           const grupo = grupoColorActivo;
@@ -1611,11 +1681,29 @@ export function Scene3DPocScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#E6E6E6' },
+  // 'transparent' a propósito: el fondo de la Tienda (Image/View absoluto,
+  // ver más arriba) ya pinta detrás de todo; un color opaco aquí lo taparía.
+  container: { flex: 1, backgroundColor: 'transparent' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingBottom: 6 },
+  // Píldora semitransparente: con el fondo de la Tienda detrás (foto o
+  // color), un texto suelto sin esto puede quedar ilegible. alignSelf:
+  // 'center' para que abrace el contenido (si no, un Text hereda el ancho
+  // completo de `container` y la "píldora" sale como barra de lado a lado).
+  pildora: {
+    backgroundColor: 'rgba(255,255,255,0.75)',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    alignSelf: 'center',
+  },
   headerTitle: { fontSize: 20, fontWeight: 'bold', color: '#333' },
-  label: { color: '#333', textAlign: 'center', padding: 8 },
-  accion: { color: '#5E6A3B', fontWeight: '600', textAlign: 'center', padding: 12, fontSize: 16 },
+  label: { color: '#333', textAlign: 'center' },
+  accion: { color: '#5E6A3B', fontWeight: '600', textAlign: 'center', fontSize: 16 },
+  // FilamentScene (sin View propio) + selector de mascota + barra de
+  // acción/prueba; el fondo de la Tienda ya no va aquí (ver la raíz de
+  // `container`, más arriba): este recuadro interno no siempre ocupa el 100%
+  // del alto disponible en Android, así que el fondo tiene que ir más fuera.
+  areaEscena: { flex: 1 },
   filamentView: { flex: 1 },
   modosFila: { flexDirection: 'row', justifyContent: 'center', gap: 10, paddingBottom: 8 },
   selectorMascotas: { alignItems: 'center', paddingTop: 4 },

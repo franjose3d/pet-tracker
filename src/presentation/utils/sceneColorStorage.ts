@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { FONDO_DEFECTO } from './catalogoTienda';
 
 // Personalización de la escena 3D (Fase 2 del POC): color y/o textura
 // elegidos, por mascota y por grupo (de color o de textura — son claves
@@ -14,6 +15,10 @@ const KEY = '@pet_tracker_colores_escena_3d';
 // Record<grupo, PersonalizacionGrupo>>) al añadir puntos/comprados.
 const KEY_TIENDA = '@pet_tracker_tienda_escena_3d';
 const PUNTOS_INICIALES = 500;
+// Clave aparte también para el fondo elegido: es un valor único por mascota,
+// no "por grupo" como PersonalizacionGrupo (ni Cama ni Mueble ni ningún nodo
+// lo gobierna), así que no tiene sitio natural en el mapa `grupos` de KEY.
+const KEY_FONDO = '@pet_tracker_fondo_escena_3d';
 
 export interface PersonalizacionGrupo {
   color?: string;
@@ -201,4 +206,39 @@ export async function comprarItemTienda(petId: string, itemId: string, precioPun
   todo[petId] = nuevo;
   await escribirTodoTienda(todo);
   return nuevo;
+}
+
+// --- Fondo de la escena (categoría "fondos" de la Tienda) ---
+type MapaFondoPorMascota = Record<string, string>;
+
+async function leerTodoFondo(): Promise<MapaFondoPorMascota> {
+  try {
+    const json = await AsyncStorage.getItem(KEY_FONDO);
+    return json ? JSON.parse(json) : {};
+  } catch (error) {
+    console.error('No se pudo leer el fondo de la escena 3D:', error);
+    return {};
+  }
+}
+
+async function escribirTodoFondo(todo: MapaFondoPorMascota): Promise<void> {
+  try {
+    await AsyncStorage.setItem(KEY_FONDO, JSON.stringify(todo));
+  } catch (error) {
+    console.error('No se pudo guardar el fondo de la escena 3D:', error);
+    throw new Error('No se pudo guardar.');
+  }
+}
+
+export async function obtenerFondoMascota(petId: string): Promise<string> {
+  const todo = await leerTodoFondo();
+  return todo[petId] ?? FONDO_DEFECTO;
+}
+
+/** Guarda (o sobrescribe) el fondo elegido para esa mascota. */
+export async function guardarFondoMascota(petId: string, fondoId: string): Promise<string> {
+  const todo = await leerTodoFondo();
+  todo[petId] = fondoId;
+  await escribirTodoFondo(todo);
+  return fondoId;
 }

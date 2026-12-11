@@ -155,6 +155,83 @@ export function archivoPorTexturaId(id: string): number {
   return ARCHIVO_POR_TEXTURA_ID[id];
 }
 
+// --- Fondos de la escena (categoría "fondos" de la Tienda) ---
+// assets/temas-fondo/ vive fuera de assets/3d/ a propósito (son fondos de la
+// escena entera, no piezas/texturas/colores de un objeto). "gris" es el fondo
+// por defecto (Skybox gris de antes): archivo/miniatura null, precio 0, no
+// necesita require().
+export const catalogoFondos = require('../../../assets/temas-fondo/catalogo-fondos.json') as {
+  version: number;
+  fondos: {
+    id: string;
+    nombre: string;
+    archivo: string | null;
+    color?: string;
+    miniatura: string | null;
+    precio_puntos: number;
+    tamano_px?: [number, number];
+  }[];
+};
+
+// Metro necesita un require() estático por archivo; si se añade un fondo
+// nuevo al catálogo, su archivo (y miniatura, más abajo) también hay que
+// añadirlos aquí a mano.
+const ARCHIVO_FONDO: Record<string, number> = {
+  azotea_urbana: require('../../../assets/temas-fondo/azotea_urbana.png'),
+  playa_costa_anime: require('../../../assets/temas-fondo/playa_costa_anime.png'),
+  estacion_tren_rural: require('../../../assets/temas-fondo/estacion_tren_rural.png'),
+  camino_bambu: require('../../../assets/temas-fondo/camino_bambu.png'),
+  neon_nocturno: require('../../../assets/temas-fondo/neon_nocturno.png'),
+  biblioteca_cafe_manga: require('../../../assets/temas-fondo/biblioteca_cafe_manga.png'),
+  rio_puente_piedra: require('../../../assets/temas-fondo/rio_puente_piedra.png'),
+  fantasia_flotante: require('../../../assets/temas-fondo/fantasia_flotante.png'),
+  atardecer_tokio: require('../../../assets/temas-fondo/atardecer_tokio.png'),
+  bosque_encantado: require('../../../assets/temas-fondo/bosque_encantado.png'),
+  noche_estrellada: require('../../../assets/temas-fondo/noche_estrellada.png'),
+  parque_mascotas: require('../../../assets/temas-fondo/parque_mascotas.png'),
+  tramas_manga_iconos: require('../../../assets/temas-fondo/tramas_manga_iconos.png'),
+  jardin_japones_zen: require('../../../assets/temas-fondo/jardin_japones_zen.png'),
+  colinas_cielo_ghibli: require('../../../assets/temas-fondo/colinas_cielo_ghibli.png'),
+  salon_casa_manga: require('../../../assets/temas-fondo/salon_casa_manga.png'),
+};
+/** null para "gris" (o cualquier id sin archivo propio): se pinta con un color liso, no una imagen. */
+export function archivoPorFondoId(id: string): number | null {
+  return ARCHIVO_FONDO[id] ?? null;
+}
+
+const MINIATURA_FONDO_POR_RUTA: Record<string, number> = {
+  'miniaturas/azotea_urbana.jpg': require('../../../assets/temas-fondo/miniaturas/azotea_urbana.jpg'),
+  'miniaturas/playa_costa_anime.jpg': require('../../../assets/temas-fondo/miniaturas/playa_costa_anime.jpg'),
+  'miniaturas/estacion_tren_rural.jpg': require('../../../assets/temas-fondo/miniaturas/estacion_tren_rural.jpg'),
+  'miniaturas/camino_bambu.jpg': require('../../../assets/temas-fondo/miniaturas/camino_bambu.jpg'),
+  'miniaturas/neon_nocturno.jpg': require('../../../assets/temas-fondo/miniaturas/neon_nocturno.jpg'),
+  'miniaturas/biblioteca_cafe_manga.jpg': require('../../../assets/temas-fondo/miniaturas/biblioteca_cafe_manga.jpg'),
+  'miniaturas/rio_puente_piedra.jpg': require('../../../assets/temas-fondo/miniaturas/rio_puente_piedra.jpg'),
+  'miniaturas/fantasia_flotante.jpg': require('../../../assets/temas-fondo/miniaturas/fantasia_flotante.jpg'),
+  'miniaturas/atardecer_tokio.jpg': require('../../../assets/temas-fondo/miniaturas/atardecer_tokio.jpg'),
+  'miniaturas/bosque_encantado.jpg': require('../../../assets/temas-fondo/miniaturas/bosque_encantado.jpg'),
+  'miniaturas/noche_estrellada.jpg': require('../../../assets/temas-fondo/miniaturas/noche_estrellada.jpg'),
+  'miniaturas/parque_mascotas.jpg': require('../../../assets/temas-fondo/miniaturas/parque_mascotas.jpg'),
+  'miniaturas/tramas_manga_iconos.jpg': require('../../../assets/temas-fondo/miniaturas/tramas_manga_iconos.jpg'),
+  'miniaturas/jardin_japones_zen.jpg': require('../../../assets/temas-fondo/miniaturas/jardin_japones_zen.jpg'),
+  'miniaturas/colinas_cielo_ghibli.jpg': require('../../../assets/temas-fondo/miniaturas/colinas_cielo_ghibli.jpg'),
+  'miniaturas/salon_casa_manga.jpg': require('../../../assets/temas-fondo/miniaturas/salon_casa_manga.jpg'),
+};
+/** Mapa aparte de MINIATURA_POR_RUTA/miniaturaDe (assets/3d/miniaturas/*): las rutas de fondo son relativas a assets/temas-fondo/, otra base. */
+export function miniaturaFondoDe(ruta: string | null): number | undefined {
+  return ruta != null ? MINIATURA_FONDO_POR_RUTA[ruta] : undefined;
+}
+
+export const FONDO_POR_ID: Record<string, (typeof catalogoFondos.fondos)[number]> = Object.fromEntries(
+  catalogoFondos.fondos.map((f) => [f.id, f])
+);
+
+export const FONDO_DEFECTO = 'gris';
+
+export function idFondo(id: string): string {
+  return `fondo:${id}`;
+}
+
 // --- Colores (catálogo de la tienda, independiente de la paleta de Colores) ---
 export const catalogoColores = require('../../../assets/3d/catalogo/catalogo-colores.json') as {
   version: number;
@@ -276,7 +353,7 @@ export function idColor(id: string): string {
 export interface PruebaTienda {
   itemId: string; // con namespace (ver idPieza/idTextura/idColor), para comprarItemTienda
   precioPuntos: number;
-  tipoAplicacion: 'color' | 'textura' | 'pieza';
+  tipoAplicacion: 'color' | 'textura' | 'pieza' | 'fondo';
   grupo: string; // grupo de color/textura, o tipo de la pieza
   valor: string; // hex (color), id de textura, o id de pieza
 }

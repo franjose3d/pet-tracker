@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  FlatList,
   Image,
   Modal,
   ScrollView,
@@ -16,39 +17,45 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useActivePet } from '../context/ActivePetContext';
 import {
   catalogoColores,
+  catalogoFondos,
   catalogoPiezas,
   catalogoTexturas,
   ESPECIE_POR_PET_SPECIES,
+  FONDO_DEFECTO,
   idColor,
+  idFondo,
   idPieza,
   idTextura,
   miniaturaDe,
+  miniaturaFondoDe,
   PruebaTienda,
 } from '../utils/catalogoTienda';
 import {
   comprarItemTienda,
   EstadoTienda,
+  guardarFondoMascota,
   guardarPiezaMascota,
   guardarTexturaMascota,
   obtenerEstadoTienda,
+  obtenerFondoMascota,
   obtenerPersonalizacionMascota,
   PersonalizacionGrupo,
   reiniciarEstadoTienda,
 } from '../utils/sceneColorStorage';
 
-type TipoAplicacion = 'color' | 'textura' | 'pieza';
+type TipoAplicacion = 'color' | 'textura' | 'pieza' | 'fondo';
 
 interface ItemTienda {
-  id: string; // con namespace (ver idPieza/idTextura/idColor)
+  id: string; // con namespace (ver idPieza/idTextura/idColor/idFondo)
   nombre: string;
   miniatura?: number;
-  hex?: string; // solo colores (para el swatch; no hay miniatura de imagen)
+  hex?: string; // colores y "gris" de fondos (para el swatch; no hay miniatura de imagen)
   precioPuntos: number;
   tipoAplicacion: TipoAplicacion;
   // tipo de pieza (p.ej. "cama") o grupo de textura (p.ej. "habitacion_paredes");
-  // vacío para colores, que no tienen un objeto de la escena como destino.
+  // vacío para colores/fondos, que no tienen un objeto de la escena como destino.
   grupo: string;
-  valor: string; // id real (sin namespace) de pieza/textura/color
+  valor: string; // id real (sin namespace) de pieza/textura/color/fondo
   especie?: 'perro' | 'gato';
 }
 
@@ -88,22 +95,39 @@ const ITEMS_COLORES: ItemTienda[] = catalogoColores.colores.map((c) => ({
   grupo: '',
   valor: c.id,
 }));
+const ITEMS_FONDOS: ItemTienda[] = catalogoFondos.fondos.map((f) => ({
+  id: idFondo(f.id),
+  nombre: f.nombre,
+  miniatura: miniaturaFondoDe(f.miniatura),
+  hex: f.color,
+  precioPuntos: f.precio_puntos,
+  tipoAplicacion: 'fondo' as const,
+  grupo: '',
+  valor: f.id,
+}));
 
 // Categorías de la Tienda: las "tipo" de catalogo-piezas.json, más "Paredes"
-// (texturas de habitacion_paredes) y "Colores" (catalogo-colores.json). Las
-// texturas de alfombra aparecen en "Moquetas", junto a la pieza de catálogo
-// del mismo tipo (ver encargo de la Tienda).
-const CATEGORIAS: { key: string; etiqueta: string; items: ItemTienda[] }[] = [
-  { key: 'cama', etiqueta: 'Camas', items: piezasDeTipo('cama') },
-  { key: 'mueble', etiqueta: 'Muebles', items: piezasDeTipo('mueble') },
-  { key: 'moqueta', etiqueta: 'Moquetas', items: [...piezasDeTipo('moqueta'), ...texturasDeGrupo('alfombra')] },
-  { key: 'arenero', etiqueta: 'Areneros', items: piezasDeTipo('arenero') },
-  { key: 'comedero', etiqueta: 'Comederos', items: piezasDeTipo('comedero') },
-  { key: 'correa', etiqueta: 'Correas', items: piezasDeTipo('correa') },
-  { key: 'cuadro', etiqueta: 'Cuadros', items: piezasDeTipo('cuadro') },
-  { key: 'juguete', etiqueta: 'Juguetes', items: piezasDeTipo('juguete') },
-  { key: 'paredes', etiqueta: 'Paredes', items: texturasDeGrupo('habitacion_paredes') },
-  { key: 'colores', etiqueta: 'Colores', items: ITEMS_COLORES },
+// (texturas de habitacion_paredes), "Colores" (catalogo-colores.json) y
+// "Fondos" (catalogo-fondos.json). Las texturas de alfombra aparecen en
+// "Moquetas", junto a la pieza de catálogo del mismo tipo (ver encargo de la
+// Tienda). `icono` es solo para el botón grande de la pantalla de inicio.
+const CATEGORIAS: { key: string; etiqueta: string; icono: string; items: ItemTienda[] }[] = [
+  { key: 'cama', etiqueta: 'Camas', icono: '🛏️', items: piezasDeTipo('cama') },
+  { key: 'mueble', etiqueta: 'Muebles', icono: '🪑', items: piezasDeTipo('mueble') },
+  {
+    key: 'moqueta',
+    etiqueta: 'Moquetas',
+    icono: '🧶',
+    items: [...piezasDeTipo('moqueta'), ...texturasDeGrupo('alfombra')],
+  },
+  { key: 'arenero', etiqueta: 'Areneros', icono: '📦', items: piezasDeTipo('arenero') },
+  { key: 'comedero', etiqueta: 'Comederos', icono: '🍽️', items: piezasDeTipo('comedero') },
+  { key: 'correa', etiqueta: 'Correas', icono: '🦮', items: piezasDeTipo('correa') },
+  { key: 'cuadro', etiqueta: 'Cuadros', icono: '🖼️', items: piezasDeTipo('cuadro') },
+  { key: 'juguete', etiqueta: 'Juguetes', icono: '🧸', items: piezasDeTipo('juguete') },
+  { key: 'paredes', etiqueta: 'Paredes', icono: '🧱', items: texturasDeGrupo('habitacion_paredes') },
+  { key: 'colores', etiqueta: 'Colores', icono: '🎨', items: ITEMS_COLORES },
+  { key: 'fondos', etiqueta: 'Fondos', icono: '🌄', items: ITEMS_FONDOS },
 ];
 
 function piezaActivaPorTipo(tipo: string, grupos: Record<string, PersonalizacionGrupo>): string | undefined {
@@ -118,6 +142,11 @@ function texturaActivaPorGrupo(grupo: string, grupos: Record<string, Personaliza
  * 3D sigue montada debajo sin desmontarse (ver Scene3DPocScreen, que pausa su
  * dibujado mientras no está enfocada). Todo sale de los catálogos JSON
  * (catalogoTienda): nada de nombres/precios hardcodeados aquí.
+ *
+ * Navegación en dos pasos: con categoriaActiva === null se ve la pantalla de
+ * inicio (cuadrícula de categorías); al elegir una se abre su sección (lista
+ * de artículos) con un botón "‹ Categorías" para volver. Así solo se montan
+ * las miniaturas de la sección abierta, nunca las de las demás.
  */
 export function TiendaScreen() {
   const navigation = useNavigation();
@@ -125,6 +154,7 @@ export function TiendaScreen() {
   const { activePet } = useActivePet();
   const [grupos, setGrupos] = useState<Record<string, PersonalizacionGrupo>>({});
   const [estadoTienda, setEstadoTienda] = useState<EstadoTienda>({ puntos: 0, comprados: [] });
+  const [fondoActivo, setFondoActivo] = useState<string>(FONDO_DEFECTO);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [categoriaActiva, setCategoriaActiva] = useState<string | null>(null);
@@ -140,14 +170,16 @@ export function TiendaScreen() {
     if (petId == null) {
       setGrupos({});
       setEstadoTienda({ puntos: 0, comprados: [] });
+      setFondoActivo(FONDO_DEFECTO);
       setCargando(false);
       return;
     }
     setCargando(true);
-    Promise.all([obtenerPersonalizacionMascota(petId), obtenerEstadoTienda(petId)])
-      .then(([g, e]) => {
+    Promise.all([obtenerPersonalizacionMascota(petId), obtenerEstadoTienda(petId), obtenerFondoMascota(petId)])
+      .then(([g, e, fondoId]) => {
         setGrupos(g);
         setEstadoTienda(e);
+        setFondoActivo(fondoId);
       })
       .catch((error) => console.warn('[Tienda] No se pudo cargar el estado:', error))
       .finally(() => setCargando(false));
@@ -156,7 +188,7 @@ export function TiendaScreen() {
   useFocusEffect(cargar);
 
   // Categorías con elementos (tras filtrar por especie, si el campo existe en
-  // la pieza); la primera no vacía se deja seleccionada por defecto.
+  // la pieza); con 0 artículos no aparecen ni en el inicio ni en ninguna parte.
   const categoriasConItems = useMemo(
     () =>
       CATEGORIAS.map((cat) => ({
@@ -166,8 +198,8 @@ export function TiendaScreen() {
     [especieMascota]
   );
 
-  const categoriaSeleccionada = categoriaActiva ?? categoriasConItems[0]?.key ?? null;
-  const itemsCategoria = categoriasConItems.find((c) => c.key === categoriaSeleccionada)?.items ?? [];
+  const categoriaInfo = categoriasConItems.find((c) => c.key === categoriaActiva) ?? null;
+  const itemsCategoria = categoriaInfo?.items ?? [];
 
   function estadoItem(item: ItemTienda): 'equipado' | 'tuyo' | 'precio' {
     const equipado =
@@ -175,7 +207,9 @@ export function TiendaScreen() {
         ? piezaActivaPorTipo(item.grupo, grupos) === item.valor
         : item.tipoAplicacion === 'textura'
           ? texturaActivaPorGrupo(item.grupo, grupos) === item.valor
-          : false;
+          : item.tipoAplicacion === 'fondo'
+            ? fondoActivo === item.valor
+            : false;
     if (equipado) return 'equipado';
     if (item.precioPuntos <= 0 || estadoTienda.comprados.includes(item.id)) return 'tuyo';
     return 'precio';
@@ -185,11 +219,16 @@ export function TiendaScreen() {
     if (activePet == null || item.tipoAplicacion === 'color') return;
     setGuardando(true);
     try {
-      const actualizado =
-        item.tipoAplicacion === 'pieza'
-          ? await guardarPiezaMascota(activePet.id, item.grupo, item.valor)
-          : await guardarTexturaMascota(activePet.id, item.grupo, item.valor);
-      setGrupos(actualizado);
+      if (item.tipoAplicacion === 'fondo') {
+        await guardarFondoMascota(activePet.id, item.valor);
+        setFondoActivo(item.valor);
+      } else {
+        const actualizado =
+          item.tipoAplicacion === 'pieza'
+            ? await guardarPiezaMascota(activePet.id, item.grupo, item.valor)
+            : await guardarTexturaMascota(activePet.id, item.grupo, item.valor);
+        setGrupos(actualizado);
+      }
       setItemSeleccionado(null);
     } catch (error) {
       console.error('Error al equipar:', error);
@@ -205,12 +244,15 @@ export function TiendaScreen() {
     try {
       const estado = await comprarItemTienda(activePet.id, item.id, item.precioPuntos);
       setEstadoTienda(estado);
-      if (item.tipoAplicacion !== 'color') {
+      if (item.tipoAplicacion === 'pieza' || item.tipoAplicacion === 'textura') {
         const actualizado =
           item.tipoAplicacion === 'pieza'
             ? await guardarPiezaMascota(activePet.id, item.grupo, item.valor)
             : await guardarTexturaMascota(activePet.id, item.grupo, item.valor);
         setGrupos(actualizado);
+      } else if (item.tipoAplicacion === 'fondo') {
+        await guardarFondoMascota(activePet.id, item.valor);
+        setFondoActivo(item.valor);
       }
       setItemSeleccionado(null);
     } catch (error) {
@@ -273,44 +315,61 @@ export function TiendaScreen() {
         </View>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsFila} contentContainerStyle={styles.chipsContenido}>
-        {categoriasConItems.map((cat) => (
-          <TouchableOpacity
-            key={cat.key}
-            style={[styles.chip, categoriaSeleccionada === cat.key && styles.chipActivo]}
-            onPress={() => setCategoriaActiva(cat.key)}
-          >
-            <Text style={[styles.chipTexto, categoriaSeleccionada === cat.key && styles.chipTextoActivo]}>
-              {cat.etiqueta}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-
       {cargando ? (
         <ActivityIndicator style={styles.cargando} size="large" color="#5E6A3B" />
-      ) : (
-        <ScrollView contentContainerStyle={styles.grid}>
-          {itemsCategoria.map((item) => {
-            const estado = estadoItem(item);
-            return (
-              <TouchableOpacity key={item.id} style={styles.tarjeta} onPress={() => setItemSeleccionado(item)}>
-                {item.miniatura != null ? (
-                  <Image source={item.miniatura} style={styles.miniatura} />
-                ) : (
-                  <View style={[styles.miniatura, { backgroundColor: item.hex ?? '#eee' }]} />
-                )}
-                <Text style={styles.nombreTarjeta} numberOfLines={1}>
-                  {item.nombre}
-                </Text>
-                <Text style={[styles.estadoTarjeta, estado === 'equipado' && styles.estadoEquipado]}>
-                  {estado === 'equipado' ? 'Equipado' : estado === 'tuyo' ? 'Tuyo' : `${item.precioPuntos} pts`}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-          {itemsCategoria.length === 0 && <Text style={styles.vacio}>No hay nada en esta categoría todavía.</Text>}
+      ) : categoriaInfo == null ? (
+        <ScrollView contentContainerStyle={styles.gridCategorias}>
+          {categoriasConItems.map((cat) => (
+            <TouchableOpacity
+              key={cat.key}
+              style={styles.botonCategoria}
+              onPress={() => setCategoriaActiva(cat.key)}
+            >
+              <Text style={styles.iconoCategoria}>{cat.icono}</Text>
+              <Text style={styles.nombreCategoria}>{cat.etiqueta}</Text>
+              <Text style={styles.contadorCategoria}>
+                {cat.items.length} artículo{cat.items.length === 1 ? '' : 's'}
+              </Text>
+            </TouchableOpacity>
+          ))}
         </ScrollView>
+      ) : (
+        <>
+          <View style={styles.filaSeccion}>
+            <TouchableOpacity style={styles.botonVolverCategorias} onPress={() => setCategoriaActiva(null)}>
+              <Ionicons name="chevron-back" size={18} color="#5E6A3B" />
+              <Text style={styles.botonVolverCategoriasTexto}>Categorías</Text>
+            </TouchableOpacity>
+            <Text style={styles.tituloSeccion}>{categoriaInfo.etiqueta}</Text>
+          </View>
+          <FlatList
+            data={itemsCategoria}
+            keyExtractor={(item) => item.id}
+            numColumns={2}
+            initialNumToRender={6}
+            columnWrapperStyle={styles.filaGrid}
+            contentContainerStyle={styles.grid}
+            renderItem={({ item }) => {
+              const estado = estadoItem(item);
+              return (
+                <TouchableOpacity style={styles.tarjeta} onPress={() => setItemSeleccionado(item)}>
+                  {item.miniatura != null ? (
+                    <Image source={item.miniatura} style={styles.miniatura} />
+                  ) : (
+                    <View style={[styles.miniatura, { backgroundColor: item.hex ?? '#eee' }]} />
+                  )}
+                  <Text style={styles.nombreTarjeta} numberOfLines={1}>
+                    {item.nombre}
+                  </Text>
+                  <Text style={[styles.estadoTarjeta, estado === 'equipado' && styles.estadoEquipado]}>
+                    {estado === 'equipado' ? 'Equipado' : estado === 'tuyo' ? 'Tuyo' : `${item.precioPuntos} pts`}
+                  </Text>
+                </TouchableOpacity>
+              );
+            }}
+            ListEmptyComponent={<Text style={styles.vacio}>No hay nada en esta categoría todavía.</Text>}
+          />
+        </>
       )}
 
       <Modal visible={itemSeleccionado != null} transparent animationType="slide" onRequestClose={() => setItemSeleccionado(null)}>
@@ -385,22 +444,37 @@ const styles = StyleSheet.create({
   puntosFila: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 60, justifyContent: 'flex-end' },
   puntosTexto: { color: '#333', fontWeight: '600' },
   botonReiniciar: { padding: 4 },
-  chipsFila: { flexGrow: 0, borderBottomWidth: 1, borderColor: '#eee' },
-  chipsContenido: { paddingHorizontal: 10, paddingVertical: 8, gap: 8 },
-  chip: {
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    borderRadius: 16,
-    backgroundColor: '#f0f0f0',
-    marginRight: 8,
-  },
-  chipActivo: { backgroundColor: '#5E6A3B' },
-  chipTexto: { color: '#333', fontWeight: '600', fontSize: 13 },
-  chipTextoActivo: { color: '#fff' },
   cargando: { marginTop: 40 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', padding: 10, gap: 10 },
-  tarjeta: {
+  // Pantalla de inicio: cuadrícula de categorías (2 columnas).
+  gridCategorias: { flexDirection: 'row', flexWrap: 'wrap', padding: 10, gap: 10 },
+  botonCategoria: {
     width: '47%',
+    backgroundColor: '#f8f8f8',
+    borderRadius: 14,
+    paddingVertical: 20,
+    alignItems: 'center',
+    gap: 4,
+  },
+  iconoCategoria: { fontSize: 34 },
+  nombreCategoria: { fontSize: 15, fontWeight: '700', color: '#333' },
+  contadorCategoria: { fontSize: 12, color: '#999' },
+  // Cabecera de una sección abierta.
+  filaSeccion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderColor: '#eee',
+  },
+  botonVolverCategorias: { flexDirection: 'row', alignItems: 'center' },
+  botonVolverCategoriasTexto: { color: '#5E6A3B', fontWeight: '600', fontSize: 14 },
+  tituloSeccion: { flex: 1, textAlign: 'center', fontSize: 15, fontWeight: '700', color: '#333', marginRight: 60 },
+  // Lista de artículos de una sección (FlatList numColumns={2}).
+  grid: { padding: 10, gap: 10 },
+  filaGrid: { gap: 10 },
+  tarjeta: {
+    flex: 1,
     backgroundColor: '#f8f8f8',
     borderRadius: 12,
     padding: 10,

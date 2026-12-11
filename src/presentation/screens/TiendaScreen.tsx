@@ -293,7 +293,11 @@ export function TiendaScreen() {
       <Modal visible={itemSeleccionado != null} transparent animationType="slide" onRequestClose={() => setItemSeleccionado(null)}>
         <TouchableOpacity style={styles.fondoHoja} activeOpacity={1} onPress={() => setItemSeleccionado(null)}>
           {itemSeleccionado != null && (
-            <TouchableOpacity activeOpacity={1} style={styles.hoja} onPress={() => {}}>
+            <TouchableOpacity
+              activeOpacity={1}
+              style={[styles.hoja, { paddingBottom: 20 + insets.bottom }]}
+              onPress={() => {}}
+            >
               {itemSeleccionado.miniatura != null ? (
                 <Image source={itemSeleccionado.miniatura} style={styles.imagenGrande} />
               ) : (

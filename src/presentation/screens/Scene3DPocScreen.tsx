@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, PanResponder, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, PanResponder, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { RouteProp, useFocusEffect, useIsFocused, useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -1410,7 +1410,7 @@ export function Scene3DPocScreen() {
                   Esta textura tiene color propio: el color actúa como filtro. Blanco muestra la original.
                 </Text>
               )}
-              <View style={styles.paletaFila}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.paletaFila}>
                 {paletaColores.map((hex) => (
                   <TouchableOpacity
                     key={hex}
@@ -1418,7 +1418,7 @@ export function Scene3DPocScreen() {
                     onPress={() => elegirColor(hex)}
                   />
                 ))}
-              </View>
+              </ScrollView>
             </View>
           );
         })()}
@@ -1452,7 +1452,7 @@ export function Scene3DPocScreen() {
                   <Text style={styles.botonRestablecerTexto}>Restablecer</Text>
                 </TouchableOpacity>
               </View>
-              <View style={styles.texturasFila}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.texturasFila}>
                 {opciones.map((t) => (
                   <TouchableOpacity
                     key={t.id}
@@ -1466,7 +1466,7 @@ export function Scene3DPocScreen() {
                     <Text style={styles.nombreTextura}>{t.nombre}</Text>
                   </TouchableOpacity>
                 ))}
-              </View>
+              </ScrollView>
             </View>
           );
         })()}
@@ -1521,9 +1521,10 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   panelTitulo: { fontSize: 16, fontWeight: 'bold', color: '#333' },
-  // Sin flexWrap: con swatch de 30px y poco margen, los 9 colores entran en
-  // una sola línea (justifyContent los reparte en todo el ancho del panel).
-  paletaFila: { flexDirection: 'row', justifyContent: 'space-between' },
+  // Dentro de un ScrollView horizontal (ver "Colores" más arriba): la paleta
+  // crece con cada color comprado en la Tienda y puede no entrar en una sola
+  // pantalla.
+  paletaFila: { flexDirection: 'row', gap: 14 },
   swatch: {
     width: 30,
     height: 30,

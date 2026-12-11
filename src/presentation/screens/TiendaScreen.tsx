@@ -33,6 +33,7 @@ import {
   obtenerEstadoTienda,
   obtenerPersonalizacionMascota,
   PersonalizacionGrupo,
+  reiniciarEstadoTienda,
 } from '../utils/sceneColorStorage';
 
 type TipoAplicacion = 'color' | 'textura' | 'pieza';
@@ -237,6 +238,25 @@ export function TiendaScreen() {
     (navigation as any).navigate('Tabs', { screen: 'Scene3DPoc', params: { prueba } });
   }
 
+  // Reinicio de pruebas (sin pagos reales ni backend): vuelve a los puntos
+  // iniciales y vacía lo comprado. No toca lo ya equipado en la escena (ver
+  // sceneColorStorage: son dos almacenes separados).
+  function reiniciarTienda() {
+    if (activePet == null) return;
+    Alert.alert('Reiniciar la Tienda', 'Vuelve a los puntos iniciales y borra todo lo comprado. ¿Seguro?', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Reiniciar',
+        style: 'destructive',
+        onPress: () => {
+          reiniciarEstadoTienda(activePet.id)
+            .then(setEstadoTienda)
+            .catch((error) => console.error('Error al reiniciar la tienda:', error));
+        },
+      },
+    ]);
+  }
+
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <View style={styles.header}>
@@ -247,6 +267,9 @@ export function TiendaScreen() {
         <View style={styles.puntosFila}>
           <Ionicons name="star" size={16} color="#C8A200" />
           <Text style={styles.puntosTexto}>{estadoTienda.puntos} pts</Text>
+          <TouchableOpacity onPress={reiniciarTienda} style={styles.botonReiniciar}>
+            <Ionicons name="refresh" size={16} color="#666" />
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -361,6 +384,7 @@ const styles = StyleSheet.create({
   headerTitulo: { flex: 1, fontSize: 18, fontWeight: 'bold', color: '#333', textAlign: 'center' },
   puntosFila: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 60, justifyContent: 'flex-end' },
   puntosTexto: { color: '#333', fontWeight: '600' },
+  botonReiniciar: { padding: 4 },
   chipsFila: { flexGrow: 0, borderBottomWidth: 1, borderColor: '#eee' },
   chipsContenido: { paddingHorizontal: 10, paddingVertical: 8, gap: 8 },
   chip: {

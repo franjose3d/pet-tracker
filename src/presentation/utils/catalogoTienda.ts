@@ -57,6 +57,38 @@ const ARCHIVO_PIEZA: Record<string, number> = {
   cama_perro_5: require('../../../assets/3d/catalogo/camas/cama_perro_5.glb'),
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   cama_perro_6: require('../../../assets/3d/catalogo/camas/cama_perro_6.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  juguete_hueso_3: require('../../../assets/3d/catalogo/juguetes/juguete_hueso_3.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  juguete_hueso_1: require('../../../assets/3d/catalogo/juguetes/juguete_hueso_1.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  juguete_hueso_2: require('../../../assets/3d/catalogo/juguetes/juguete_hueso_2.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  juguete_chancla: require('../../../assets/3d/catalogo/juguetes/juguete_chancla.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  juguete_cuerda: require('../../../assets/3d/catalogo/juguetes/juguete_cuerda.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  juguete_plato: require('../../../assets/3d/catalogo/juguetes/juguete_plato.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  juguete_bolita: require('../../../assets/3d/catalogo/juguetes/juguete_bolita.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  juguete_bola: require('../../../assets/3d/catalogo/juguetes/juguete_bola.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  juguete_perro: require('../../../assets/3d/catalogo/juguetes/juguete_perro.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  juguete_perrito: require('../../../assets/3d/catalogo/juguetes/juguete_perrito.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  juguete_oso: require('../../../assets/3d/catalogo/juguetes/juguete_oso.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  juguete_rodillo: require('../../../assets/3d/catalogo/juguetes/juguete_rodillo.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  juguete_aro: require('../../../assets/3d/catalogo/juguetes/juguete_aro.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  juguete_pato: require('../../../assets/3d/catalogo/juguetes/juguete_pato.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  juguete_ardilla: require('../../../assets/3d/catalogo/juguetes/juguete_ardilla.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  juguete_patito: require('../../../assets/3d/catalogo/juguetes/juguete_patito.glb'),
 };
 export { ARCHIVO_PIEZA };
 
@@ -152,6 +184,22 @@ const MINIATURA_POR_RUTA: Record<string, number> = {
   'miniaturas/cama_perro_5.png': require('../../../assets/3d/miniaturas/cama_perro_5.png'),
   'miniaturas/cama_perro_6.png': require('../../../assets/3d/miniaturas/cama_perro_6.png'),
   'miniaturas/correa_actual.png': require('../../../assets/3d/miniaturas/correa_actual.png'),
+  'miniaturas/juguete_hueso_3.png': require('../../../assets/3d/miniaturas/juguete_hueso_3.png'),
+  'miniaturas/juguete_hueso_1.png': require('../../../assets/3d/miniaturas/juguete_hueso_1.png'),
+  'miniaturas/juguete_hueso_2.png': require('../../../assets/3d/miniaturas/juguete_hueso_2.png'),
+  'miniaturas/juguete_chancla.png': require('../../../assets/3d/miniaturas/juguete_chancla.png'),
+  'miniaturas/juguete_cuerda.png': require('../../../assets/3d/miniaturas/juguete_cuerda.png'),
+  'miniaturas/juguete_plato.png': require('../../../assets/3d/miniaturas/juguete_plato.png'),
+  'miniaturas/juguete_bolita.png': require('../../../assets/3d/miniaturas/juguete_bolita.png'),
+  'miniaturas/juguete_bola.png': require('../../../assets/3d/miniaturas/juguete_bola.png'),
+  'miniaturas/juguete_perro.png': require('../../../assets/3d/miniaturas/juguete_perro.png'),
+  'miniaturas/juguete_perrito.png': require('../../../assets/3d/miniaturas/juguete_perrito.png'),
+  'miniaturas/juguete_oso.png': require('../../../assets/3d/miniaturas/juguete_oso.png'),
+  'miniaturas/juguete_rodillo.png': require('../../../assets/3d/miniaturas/juguete_rodillo.png'),
+  'miniaturas/juguete_aro.png': require('../../../assets/3d/miniaturas/juguete_aro.png'),
+  'miniaturas/juguete_pato.png': require('../../../assets/3d/miniaturas/juguete_pato.png'),
+  'miniaturas/juguete_ardilla.png': require('../../../assets/3d/miniaturas/juguete_ardilla.png'),
+  'miniaturas/juguete_patito.png': require('../../../assets/3d/miniaturas/juguete_patito.png'),
   'miniaturas/cuadro_actual.png': require('../../../assets/3d/miniaturas/cuadro_actual.png'),
   'miniaturas/moqueta_huesos.png': require('../../../assets/3d/miniaturas/moqueta_huesos.png'),
   'miniaturas/mueble_actual.png': require('../../../assets/3d/miniaturas/mueble_actual.png'),

@@ -179,6 +179,15 @@ export async function obtenerEstadoTienda(petId: string): Promise<EstadoTienda> 
   return todo[petId] ?? { puntos: PUNTOS_INICIALES, comprados: [] };
 }
 
+/** Vuelve a los puntos iniciales y vacía lo comprado de esa mascota (no toca lo ya equipado). */
+export async function reiniciarEstadoTienda(petId: string): Promise<EstadoTienda> {
+  const todo = await leerTodoTienda();
+  const nuevo: EstadoTienda = { puntos: PUNTOS_INICIALES, comprados: [] };
+  todo[petId] = nuevo;
+  await escribirTodoTienda(todo);
+  return nuevo;
+}
+
 /**
  * Compra un artículo (precio en puntos) si no lo tenía ya. Si ya estaba
  * comprado, no cobra de nuevo. Lanza si no hay puntos suficientes.

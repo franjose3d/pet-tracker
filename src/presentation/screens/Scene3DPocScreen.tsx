@@ -29,7 +29,6 @@ import {
   archivoPorTexturaId,
   ARCHIVO_PIEZA,
   catalogoColores,
-  catalogoPiezas,
   catalogoTexturas,
   GRUPO_COLOR_POR_TIPO,
   NODOS_ESCENA_POR_TIPO,
@@ -277,19 +276,27 @@ function estaDesbloqueado(precioPuntos: number, idConNamespace: string, comprado
   return precioPuntos <= 0 || comprados.includes(idConNamespace);
 }
 
-// --- Piezas de catálogo (camas, muebles...) intercambiables por tipo ---
+// --- Piezas de catálogo (camas, muebles, juguetes...) intercambiables por tipo ---
 // Cada glb con pieza propia (ver ARCHIVO_PIEZA en catalogoTienda) trae un
 // único nodo, ya colocado en el anclaje de su slot en la escena, cuyo nombre
-// es igual a su id_pieza y lleva los mismos extras que catalogoPiezas.
-// extras_nodo (accion/editable/cambiable). Se registran aquí para que una
-// pieza se comporte EXACTAMENTE como el nodo original de la escena en toque
-// (misma acción) y en Colores (su propio grupo de color, vía
-// GRUPO_COLOR_POR_TIPO), sin ningún camino de código nuevo en manejarToqueEntidad.
+// es igual a su id_pieza y lleva extras (accion/editable/cambiable) iguales
+// a los del esquema catalogoPiezas.extras_nodo. Se registran aquí para que una
+// pieza se comporte EXACTAMENTE como el nodo original de ESE TIPO en la
+// escena, en toque (misma acción, buscada en el propio nodo original del
+// tipo vía NODOS_ESCENA_POR_TIPO, NUNCA una acción fija para todos los
+// tipos: Mueble/Alfombra no tienen, Arenero/Comedero/Correa/Cuadro tienen la
+// suya propia) y en Colores (su propio grupo, solo si el tipo es colorable:
+// ver GRUPO_COLOR_POR_TIPO, que a propósito no tiene entrada para "juguete"
+// -tenible:false en su catálogo, no se tiñe ni aparece en Colores-), sin
+// ningún camino de código nuevo en manejarToqueEntidad.
 for (const piezaId of Object.keys(ARCHIVO_PIEZA)) {
   const pieza = PIEZA_POR_ID[piezaId];
   if (pieza == null) continue;
-  ACCION_POR_NODO[piezaId] = catalogoPiezas.extras_nodo.accion;
-  GRUPO_COLOR_POR_NODO[piezaId] = GRUPO_COLOR_POR_TIPO[pieza.tipo] ?? pieza.tipo;
+  const nodoOriginalDelTipo = NODOS_ESCENA_POR_TIPO[pieza.tipo]?.[0];
+  const accionDelTipo = nodoOriginalDelTipo != null ? ACCION_POR_NODO[nodoOriginalDelTipo] : undefined;
+  if (accionDelTipo != null) ACCION_POR_NODO[piezaId] = accionDelTipo;
+  const grupoColorDelTipo = GRUPO_COLOR_POR_TIPO[pieza.tipo];
+  if (grupoColorDelTipo != null) GRUPO_COLOR_POR_NODO[piezaId] = grupoColorDelTipo;
 }
 
 // Aislado y memoizado para que un re-render del padre (p.ej. al cambiar
@@ -707,9 +714,12 @@ function Scene3DPocContent({
       if (lista.length > 0) resultado[grupo] = lista;
     }
     // Con una pieza de catálogo activa y ya cargada, su propio material (no
-    // el de la escena base) es el que debe teñir Colores.
+    // el de la escena base) es el que debe teñir Colores. Solo para tipos
+    // realmente colorables (ver GRUPO_COLOR_POR_TIPO: "juguete" no tiene
+    // entrada a propósito, no se tiñe ni aparece en Colores).
     for (const tipo in entidadPorTipo) {
-      const grupo = GRUPO_COLOR_POR_TIPO[tipo] ?? tipo;
+      const grupo = GRUPO_COLOR_POR_TIPO[tipo];
+      if (grupo == null) continue;
       resultado[grupo] = [{ entity: entidadPorTipo[tipo] }];
     }
     return resultado;
@@ -1014,7 +1024,8 @@ export function Scene3DPocScreen() {
     for (const tipo in piezasMascota) {
       const pieza = PIEZA_POR_ID[piezasMascota[tipo]];
       if (pieza == null) continue;
-      const grupo = GRUPO_COLOR_POR_TIPO[tipo] ?? tipo;
+      const grupo = GRUPO_COLOR_POR_TIPO[tipo];
+      if (grupo == null) continue;
       const actual = resultado[grupo];
       if (actual == null || actual === RESTABLECER) resultado[grupo] = pieza.color_defecto;
     }

@@ -391,9 +391,9 @@ const UMBRAL_TOQUE_PX = 10;
 // no acierta a nada, se reintenta en un pequeño anillo alrededor antes de
 // darlo por "nada tocado".
 const RADIO_TOQUE_EXTRA_PX = 22;
-// Swipe horizontal (1 dedo) para cambiar de mascota: rápido (menos de
-// DURACION_SWIPE_MS) y bastante horizontal (más del doble de dx que de dy),
-// o si no es paneo normal, no cambio de mascota.
+// Swipe horizontal (1 dedo) para cambiar de mascota (ver panResponderMascota
+// en Scene3DPocScreen): rápido (menos de DURACION_SWIPE_MS) y bastante
+// horizontal (más del doble de dx que de dy); si no, no cambia de mascota.
 const UMBRAL_SWIPE_PX = 80;
 const DURACION_SWIPE_MS = 400;
 const DESPLAZAMIENTOS_TOQUE_EXTRA: [number, number][] = [
@@ -577,10 +577,9 @@ function PiezaCatalogoActiva({
  *   gesto del usuario y se queda donde la deje. 1 dedo = paneo acotado (no
  *   puede girar lo bastante para perder el encuadre frontal), con resistencia
  *   progresiva cerca de los límites; 2 dedos = zoom (pellizco), con límites.
- *   Un swipe horizontal rápido con 1
- *   dedo (ver permiteSwipeMascota/onSwipeMascota) cambia de mascota en vez de
- *   panear, pero solo casi al zoom inicial (ver UMBRAL_SWIPE_PX más abajo) para
- *   no interferir con el paneo fino cuando el usuario ya ha hecho zoom.
+ *   El cambio de mascota por swipe no vive en esta escena (ver
+ *   panResponderMascota en Scene3DPocScreen): está acotado al selector con el
+ *   nombre en la parte inferior, para no competir con el paneo de la cámara.
  * - Comida/medicina/paseo navegan a la pantalla real; deposiciones abre el
  *   mismo DroppingFormModal/caso de uso que ProfileScreen (sin tocarlo).
  *   El resto (perfil, historial) todavía solo muestra el nombre de la acción
@@ -600,8 +599,6 @@ function Scene3DPocContent({
   texturasMascota,
   piezasMascota,
   petId,
-  permiteSwipeMascota,
-  onSwipeMascota,
 }: {
   onAccion: (nombre: string, accion: string | undefined, confirmado: boolean) => void;
   nombreMascota: string;
@@ -621,10 +618,6 @@ function Scene3DPocContent({
   // Cambia (junto con nombreMascota/colorNombre/etc., todos ya por mascota)
   // para reiniciar el encuadre (yaw/pitchOffset) al cambiar de mascota.
   petId: string;
-  // false con solo 1 mascota o con una "prueba" de la Tienda activa: no tiene
-  // sentido cambiar de mascota a mitad de una prueba sin confirmar/deshacer.
-  permiteSwipeMascota: boolean;
-  onSwipeMascota: (direccion: 1 | -1) => void;
 }) {
   // useModel() devuelve un objeto nuevo en cada render aunque su contenido
   // (asset/rootEntity/boundingBox) sea estable; de ahí el parpadeo: cualquier
@@ -868,32 +861,12 @@ function Scene3DPocContent({
   // 1 dedo = paneo acotado (ver PAN_YAW_LIMIT/PAN_PITCH_LIMIT), continuo y
   // acumulado sobre la posición actual; 2 dedos = zoom (pellizco); 1 dedo sin
   // apenas moverse = toque (ver UMBRAL_TOQUE_PX) y se intenta recoger una acción.
+  // El cambio de mascota por swipe YA NO vive aquí (antes competía con el
+  // paneo en toda la pantalla y disparaba por error): ver panResponderMascota
+  // en Scene3DPocScreen, acotado al selector con el nombre en la parte inferior.
   const pinchDistance = useRef<number | null>(null);
   const panTouch = useRef<{ x: number; y: number } | null>(null);
-  const toqueActual = useRef<
-    | {
-        x: number;
-        y: number;
-        pageX: number;
-        pageY: number;
-        movido: boolean;
-        hora: number;
-        // Decidido una vez, al posar el dedo (ver condiciones en onPanResponderGrant):
-        // el gesto siempre panea (ver onPanResponderMove); si además, al soltar,
-        // resulta rápido y claramente horizontal (ver onPanResponderRelease),
-        // esta marca es la que permite interpretarlo también como swipe de
-        // cambio de mascota.
-        esCandidatoSwipe: boolean;
-      }
-    | null
-  >(null);
-  // Date.now() aislado en su propio useCallback (no escrito literal dentro
-  // del useMemo de más abajo): el linter trata el cuerpo de un useMemo como
-  // una computación pura y prohíbe ahí cualquier llamada a una función impura
-  // conocida (Date.now, Math.random...), pero sí la permite dentro de un
-  // useCallback (igual que Date.now() en manejarToqueEntidad, más arriba);
-  // desde dentro del useMemo solo se ve una llamada a `ahora()`, no a Date.now.
-  const ahora = useCallback(() => Date.now(), []);
+  const toqueActual = useRef<{ x: number; y: number; pageX: number; pageY: number; movido: boolean } | null>(null);
   const panResponder = useMemo(
     () =>
       // Los callbacks de PanResponder solo se ejecutan en gestos, nunca durante el render;
@@ -905,19 +878,9 @@ function Scene3DPocContent({
         onMoveShouldSetPanResponder: () => true,
         onPanResponderGrant: (e) => {
           const touch = e.nativeEvent.touches[0];
-          const esCandidatoSwipe =
-            permiteSwipeMascota && modo === 'normal' && distancia.value >= DIST_INICIAL - 0.3;
           toqueActual.current =
             e.nativeEvent.touches.length === 1 && touch != null
-              ? {
-                  x: touch.locationX,
-                  y: touch.locationY,
-                  pageX: touch.pageX,
-                  pageY: touch.pageY,
-                  movido: false,
-                  hora: ahora(),
-                  esCandidatoSwipe,
-                }
+              ? { x: touch.locationX, y: touch.locationY, pageX: touch.pageX, pageY: touch.pageY, movido: false }
               : null;
         },
         onPanResponderMove: (e) => {
@@ -946,13 +909,10 @@ function Scene3DPocContent({
             }
           }
           // El paneo se aplica siempre, de forma continua, acumulando sobre la
-          // posición actual (nunca reiniciando por gesto); si al soltar el
-          // gesto resulta ser además un swipe horizontal claro y rápido (ver
-          // onPanResponderRelease), cambiar de mascota solo reinicia el
-          // encuadre (useEffect de petId), no hay que decidir aquí si panear.
-          // Signo invertido a propósito ("agarrar" la escena): arrastrar
-          // arriba (dy<0) debe verse por debajo (pitch baja), arrastrar a la
-          // derecha (dx>0) debe girar la escena hacia la derecha (yaw baja).
+          // posición actual (nunca reiniciando por gesto). Signo invertido a
+          // propósito ("agarrar" la escena): arrastrar arriba (dy<0) debe
+          // verse por debajo (pitch baja), arrastrar a la derecha (dx>0) debe
+          // girar la escena hacia la derecha (yaw baja).
           if (panTouch.current != null) {
             const dx = touch.pageX - panTouch.current.x;
             const dy = touch.pageY - panTouch.current.y;
@@ -963,21 +923,11 @@ function Scene3DPocContent({
           }
           panTouch.current = { x: touch.pageX, y: touch.pageY };
         },
-        onPanResponderRelease: (_e, gestureState) => {
+        onPanResponderRelease: () => {
           pinchDistance.current = null;
           panTouch.current = null;
           const toque = toqueActual.current;
           toqueActual.current = null;
-          if (
-            toque != null &&
-            toque.esCandidatoSwipe &&
-            Math.abs(gestureState.dx) >= UMBRAL_SWIPE_PX &&
-            Math.abs(gestureState.dx) > 2 * Math.abs(gestureState.dy) &&
-            ahora() - toque.hora < DURACION_SWIPE_MS
-          ) {
-            onSwipeMascota(gestureState.dx < 0 ? 1 : -1);
-            return;
-          }
           if (toque != null && !toque.movido) {
             intentarToque(toque.x, toque.y).catch((error) =>
               console.warn('[POC3D] Error al detectar el toque:', error)
@@ -990,7 +940,7 @@ function Scene3DPocContent({
           toqueActual.current = null;
         },
       }),
-    [distancia, yawOffset, pitchOffset, intentarToque, modo, permiteSwipeMascota, onSwipeMascota, ahora]
+    [distancia, yawOffset, pitchOffset, intentarToque]
   );
 
   return (
@@ -1376,11 +1326,10 @@ export function Scene3DPocScreen() {
 
   const deshacerPrueba = () => navigation.setParams({ prueba: undefined } as never);
 
-  // Cambio de mascota al deslizar en la escena (ver permiteSwipeMascota/
-  // onSwipeMascota en Scene3DPocContent): +1 = siguiente, -1 = anterior, en
-  // el orden de `pets`; en el primer/último no hace nada (sin bucle).
-  // selectPet lanza si hay un paseo en curso (no se puede cambiar de mascota
-  // activa a medias de un paseo): se avisa con un Alert y no se cambia nada.
+  // Cambio de mascota: +1 = siguiente, -1 = anterior, en el orden de `pets`;
+  // en el primer/último no hace nada (sin bucle). selectPet lanza si hay un
+  // paseo en curso (no se puede cambiar de mascota activa a medias de un
+  // paseo): se avisa con un Alert y no se cambia nada.
   const cambiarMascota = useCallback(
     (direccion: 1 | -1) => {
       if (activePet == null) return;
@@ -1393,6 +1342,45 @@ export function Scene3DPocScreen() {
       });
     },
     [pets, activePet, selectPet]
+  );
+
+  // Swipe horizontal para cambiar de mascota, acotado AL SELECTOR con el
+  // nombre en la parte inferior (ver styles.selectorMascotas más abajo), no a
+  // toda la pantalla: antes vivía en el panResponder de la escena 3D entera
+  // (Scene3DPocContent) y, al competir con el paneo de la cámara, cambiaba de
+  // mascota por error con mucha facilidad. UMBRAL_SWIPE_PX/DURACION_SWIPE_MS
+  // son los mismos de siempre (rápido y bastante horizontal).
+  const horaToqueMascota = useRef(0);
+  // Date.now() aislado en su propio useCallback: el linter trata el cuerpo de
+  // un useMemo como una computación pura y prohíbe ahí llamar a una función
+  // impura conocida (Date.now, Math.random...), igual que `ahora` en
+  // Scene3DPocContent.
+  const ahoraMascota = useCallback(() => Date.now(), []);
+  const panResponderMascota = useMemo(
+    () =>
+      // Los refs (horaToqueMascota) solo se leen/escriben en gestos, nunca
+      // durante el render.
+      // eslint-disable-next-line react-hooks/refs
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: () => {
+          horaToqueMascota.current = ahoraMascota();
+        },
+        onPanResponderRelease: (_e, gestureState) => {
+          // prueba != null: con una "prueba" de la Tienda activa no tiene
+          // sentido cambiar de mascota a mitad de una prueba sin confirmar/deshacer.
+          if (
+            prueba == null &&
+            Math.abs(gestureState.dx) >= UMBRAL_SWIPE_PX &&
+            Math.abs(gestureState.dx) > 2 * Math.abs(gestureState.dy) &&
+            ahoraMascota() - horaToqueMascota.current < DURACION_SWIPE_MS
+          ) {
+            cambiarMascota(gestureState.dx < 0 ? 1 : -1);
+          }
+        },
+      }),
+    [cambiarMascota, prueba, ahoraMascota]
   );
 
   const irATienda = () => {
@@ -1558,12 +1546,10 @@ export function Scene3DPocScreen() {
             texturasMascota={texturasConPrueba}
             piezasMascota={piezasConPrueba}
             petId={activePet?.id ?? ''}
-            permiteSwipeMascota={pets.length > 1 && prueba == null}
-            onSwipeMascota={cambiarMascota}
           />
         </FilamentScene>
         {pets.length > 1 && (
-          <View style={[styles.selectorMascotas, styles.pildora]}>
+          <View style={[styles.selectorMascotas, styles.pildora]} {...panResponderMascota.panHandlers}>
             <View style={styles.puntosMascotas}>
               {pets.map((p) => (
                 <View key={p.id} style={[styles.puntoMascota, p.id === activePet?.id && styles.puntoMascotaActivo]} />

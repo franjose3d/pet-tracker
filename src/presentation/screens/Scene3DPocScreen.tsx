@@ -338,8 +338,6 @@ const SceneCanvas = React.memo(function SceneCanvas({
 const TARGET: [number, number, number] = [0.02, 0.3, 0];
 const BASE_YAW = -1.69; // rad, alrededor del eje Y
 const BASE_PITCH = 0.46; // rad, inclinación hacia abajo
-const SWAY_YAW = 0.05; // ±~3° de balanceo automático
-const SWAY_PITCH = 0.02; // ±~1° de balanceo vertical
 // DIST_INICIAL algo mayor que antes (2.6) para que la escena se vea un poco
 // más pequeña y deje ver más fondo de la Tienda alrededor (ver archivoFondo).
 const DIST_INICIAL = 3.2; // metros
@@ -349,9 +347,35 @@ const FOCAL_MM = 28;
 // Paneo con 1 dedo: acotado para no perder el encuadre frontal (antes, con
 // órbita libre, la cámara podía quedar boca abajo y tapar la correa), pero con
 // margen suficiente para recolocar en pantalla algo que el zoom dejó al borde.
-const PAN_YAW_LIMIT = 0.45; // rad, ±~26°
-const PAN_PITCH_LIMIT = 0.22; // rad, ±~13°
+// BASE_PITCH (0.46 rad) ± PAN_PITCH_LIMIT se queda entre ~0.08 y ~0.84 rad,
+// lejos tanto del suelo (0 rad) como del cenit (π/2 rad).
+const PAN_YAW_LIMIT = 0.65; // rad, ±~37°
+const PAN_PITCH_LIMIT = 0.38; // rad, ±~22°
 const PAN_SPEED = 0.0025;
+// A partir de este punto del límite (0..1) el paneo empieza a frenarse en vez
+// de parar en seco (ver amortiguarCercaLimite).
+const ZONA_RESISTENCIA_PANEO = 0.7;
+
+// Aplica `delta` a `valor` con resistencia progresiva cerca de ±limite: según
+// valor se acerca al límite EN LA DIRECCIÓN de delta, el propio delta se
+// amortigua (menos movimiento cuanto más cerca del borde, casi nulo justo en
+// el límite); alejarse del límite siempre se mueve a velocidad normal. El
+// clamp final es solo una red de seguridad (la amortiguación ya debería dejar
+// el resultado dentro de rango).
+function amortiguarCercaLimite(valor: number, delta: number, limite: number): number {
+  'worklet';
+  const seAlejaDelLimite = delta !== 0 && Math.sign(delta) !== Math.sign(valor);
+  let factor = 1;
+  if (!seAlejaDelLimite) {
+    const progreso = Math.min(1, Math.abs(valor) / limite);
+    if (progreso > ZONA_RESISTENCIA_PANEO) {
+      const progresoEnZona = (progreso - ZONA_RESISTENCIA_PANEO) / (1 - ZONA_RESISTENCIA_PANEO);
+      factor = 1 - Math.pow(progresoEnZona, 2);
+    }
+  }
+  return Math.min(limite, Math.max(-limite, valor + delta * factor));
+}
+
 // Fondo "gris" de la Tienda (id FONDO_DEFECTO): color liso, el mismo que
 // pintaba el Skybox antes de que los fondos de imagen existieran.
 const COLOR_FONDO_GRIS = '#E6E6E6';
@@ -549,9 +573,11 @@ function PiezaCatalogoActiva({
  * POC temporal: escena 3D del perro cargada con react-native-filament.
  * Elimínese junto con la entrada de navegación temporal en App.tsx cuando la Fase 0 esté validada.
  *
- * - Cámara en vista frontal con balanceo automático suave. 1 dedo = paneo pequeño
- *   y acotado (no puede girar lo bastante para perder el encuadre frontal);
- *   2 dedos = zoom (pellizco), con límites. Un swipe horizontal rápido con 1
+ * - Cámara fija en vista frontal (sin balanceo automático): solo se mueve por
+ *   gesto del usuario y se queda donde la deje. 1 dedo = paneo acotado (no
+ *   puede girar lo bastante para perder el encuadre frontal), con resistencia
+ *   progresiva cerca de los límites; 2 dedos = zoom (pellizco), con límites.
+ *   Un swipe horizontal rápido con 1
  *   dedo (ver permiteSwipeMascota/onSwipeMascota) cambia de mascota en vez de
  *   panear, pero solo casi al zoom inicial (ver UMBRAL_SWIPE_PX más abajo) para
  *   no interferir con el paneo fino cuando el usuario ya ha hecho zoom.
@@ -730,7 +756,6 @@ function Scene3DPocContent({
   const yawOffset = useSharedValue(0);
   const pitchOffset = useSharedValue(0);
   const aspectoPrevio = useSharedValue(0);
-  const t0 = useSharedValue(0);
 
   // Al cambiar de mascota (swipe u otro medio) vuelve al encuadre frontal: un
   // paneo dejado a medias con la mascota anterior no debe "heredarse".
@@ -793,9 +818,11 @@ function Scene3DPocContent({
     return resultado;
   }, [modelAsset]);
 
-  // aspectoPrevio/t0/distancia son useSharedValue de react-native-worklets-core:
+  // aspectoPrevio/distancia son useSharedValue de react-native-worklets-core:
   // mutar su .value desde un worklet es el uso previsto de la librería, no estado de React.
-  // eslint-disable-next-line react-hooks/immutability
+  // Sin balanceo automático: la cámara arranca quieta en BASE_YAW/BASE_PITCH y
+  // solo se mueve por paneo/zoom del usuario (yawOffset/pitchOffset/distancia);
+  // al soltar el dedo se queda donde está.
   RenderCallbackContext.useRenderCallback(() => {
     'worklet';
     const aspect = view.getAspectRatio();
@@ -804,18 +831,14 @@ function Scene3DPocContent({
       aspectoPrevio.value = aspect;
       camera.setLensProjection(FOCAL_MM, aspect, 0.05, 50);
     }
-    const now = Date.now() / 1000;
-    // eslint-disable-next-line react-hooks/immutability
-    if (t0.value === 0) t0.value = now;
-    const t = now - t0.value;
-    const yaw = BASE_YAW + yawOffset.value + SWAY_YAW * Math.sin(t * 0.5);
-    const pitch = BASE_PITCH + pitchOffset.value + SWAY_PITCH * Math.sin(t * 0.37);
+    const yaw = BASE_YAW + yawOffset.value;
+    const pitch = BASE_PITCH + pitchOffset.value;
     const d = distancia.value;
     const eyeX = TARGET[0] + d * Math.cos(pitch) * Math.sin(yaw);
     const eyeY = TARGET[1] + d * Math.sin(pitch);
     const eyeZ = TARGET[2] + d * Math.cos(pitch) * Math.cos(yaw);
     camera.lookAt([eyeX, eyeY, eyeZ], TARGET, [0, 1, 0]);
-  }, [view, camera, distancia, yawOffset, pitchOffset, aspectoPrevio, t0]);
+  }, [view, camera, distancia, yawOffset, pitchOffset, aspectoPrevio]);
 
   // --- Nombre pintado en el Cuadro (textura, no overlay) ---
   // Se dibuja una vez al montar (con el nombre/color iniciales) y cada vez
@@ -842,7 +865,8 @@ function Scene3DPocContent({
     };
   }, []);
 
-  // 1 dedo = paneo pequeño y acotado; 2 dedos = zoom (pellizco); 1 dedo sin
+  // 1 dedo = paneo acotado (ver PAN_YAW_LIMIT/PAN_PITCH_LIMIT), continuo y
+  // acumulado sobre la posición actual; 2 dedos = zoom (pellizco); 1 dedo sin
   // apenas moverse = toque (ver UMBRAL_TOQUE_PX) y se intenta recoger una acción.
   const pinchDistance = useRef<number | null>(null);
   const panTouch = useRef<{ x: number; y: number } | null>(null);
@@ -855,8 +879,10 @@ function Scene3DPocContent({
         movido: boolean;
         hora: number;
         // Decidido una vez, al posar el dedo (ver condiciones en onPanResponderGrant):
-        // mientras sea true, el gesto no panea (ver onPanResponderMove) y en su
-        // lugar se evalúa como swipe de cambio de mascota al soltar.
+        // el gesto siempre panea (ver onPanResponderMove); si además, al soltar,
+        // resulta rápido y claramente horizontal (ver onPanResponderRelease),
+        // esta marca es la que permite interpretarlo también como swipe de
+        // cambio de mascota.
         esCandidatoSwipe: boolean;
       }
     | null
@@ -919,22 +945,21 @@ function Scene3DPocContent({
               toqueActual.current.movido = true;
             }
           }
-          // Candidato a swipe: no panear durante el gesto (se decide entero al
-          // soltar, ver onPanResponderRelease), solo seguir la posición.
-          if (toqueActual.current?.esCandidatoSwipe) {
-            panTouch.current = { x: touch.pageX, y: touch.pageY };
-            return;
-          }
+          // El paneo se aplica siempre, de forma continua, acumulando sobre la
+          // posición actual (nunca reiniciando por gesto); si al soltar el
+          // gesto resulta ser además un swipe horizontal claro y rápido (ver
+          // onPanResponderRelease), cambiar de mascota solo reinicia el
+          // encuadre (useEffect de petId), no hay que decidir aquí si panear.
+          // Signo invertido a propósito ("agarrar" la escena): arrastrar
+          // arriba (dy<0) debe verse por debajo (pitch baja), arrastrar a la
+          // derecha (dx>0) debe girar la escena hacia la derecha (yaw baja).
           if (panTouch.current != null) {
             const dx = touch.pageX - panTouch.current.x;
             const dy = touch.pageY - panTouch.current.y;
             // eslint-disable-next-line react-hooks/immutability
-            yawOffset.value = Math.min(PAN_YAW_LIMIT, Math.max(-PAN_YAW_LIMIT, yawOffset.value + dx * PAN_SPEED));
+            yawOffset.value = amortiguarCercaLimite(yawOffset.value, -dx * PAN_SPEED, PAN_YAW_LIMIT);
             // eslint-disable-next-line react-hooks/immutability
-            pitchOffset.value = Math.min(
-              PAN_PITCH_LIMIT,
-              Math.max(-PAN_PITCH_LIMIT, pitchOffset.value - dy * PAN_SPEED)
-            );
+            pitchOffset.value = amortiguarCercaLimite(pitchOffset.value, dy * PAN_SPEED, PAN_PITCH_LIMIT);
           }
           panTouch.current = { x: touch.pageX, y: touch.pageY };
         },

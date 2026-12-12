@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "nota": "Fondos de escena de la Tienda (categoría 'fondos'). Rutas relativas a assets/temas-fondo/. Resolución provisional (~300 px): regenerar a >=1024 antes de publicar. Precios provisionales.",
+  "version": 2,
+  "nota": "Fondos de escena de la Tienda (categoria 'fondos'), verticales 756x1344 JPG. Rutas relativas a assets/temas-fondo/. Miniaturas 180x320. Precios provisionales.",
   "fondos": [
     {
       "id": "gris",
@@ -9,182 +9,160 @@
       "color": "#E6E6E6",
       "miniatura": null,
       "precio_puntos": 0,
-      "nota": "Fondo actual (Skybox gris), por defecto"
+      "nota": "Fondo por defecto (color liso)"
     },
     {
-      "id": "azotea_urbana",
-      "nombre": "Azotea urbana",
-      "archivo": "azotea_urbana.png",
-      "miniatura": "miniaturas/azotea_urbana.jpg",
+      "id": "biblioteca_cafe_manga",
+      "nombre": "Biblioteca café",
+      "archivo": "biblioteca_cafe_manga.jpg",
+      "miniatura": "miniaturas/biblioteca_cafe_manga.jpg",
       "precio_puntos": 80,
       "tamano_px": [
-        303,
-        292
-      ]
-    },
-    {
-      "id": "playa_costa_anime",
-      "nombre": "Playa y mar",
-      "archivo": "playa_costa_anime.png",
-      "miniatura": "miniaturas/playa_costa_anime.jpg",
-      "precio_puntos": 80,
-      "tamano_px": [
-        303,
-        292
-      ]
-    },
-    {
-      "id": "estacion_tren_rural",
-      "nombre": "Estación de tren rural",
-      "archivo": "estacion_tren_rural.png",
-      "miniatura": "miniaturas/estacion_tren_rural.jpg",
-      "precio_puntos": 80,
-      "tamano_px": [
-        303,
-        292
-      ]
-    },
-    {
-      "id": "camino_bambu",
-      "nombre": "Camino de bambú",
-      "archivo": "camino_bambu.png",
-      "miniatura": "miniaturas/camino_bambu.jpg",
-      "precio_puntos": 80,
-      "tamano_px": [
-        304,
-        292
+        756,
+        1344
       ]
     },
     {
       "id": "neon_nocturno",
       "nombre": "Neón nocturno",
-      "archivo": "neon_nocturno.png",
+      "archivo": "neon_nocturno.jpg",
       "miniatura": "miniaturas/neon_nocturno.jpg",
       "precio_puntos": 80,
       "tamano_px": [
-        303,
-        289
+        756,
+        1344
       ]
     },
     {
-      "id": "biblioteca_cafe_manga",
-      "nombre": "Biblioteca café",
-      "archivo": "biblioteca_cafe_manga.png",
-      "miniatura": "miniaturas/biblioteca_cafe_manga.jpg",
+      "id": "camino_bambu",
+      "nombre": "Camino de bambú",
+      "archivo": "camino_bambu.jpg",
+      "miniatura": "miniaturas/camino_bambu.jpg",
       "precio_puntos": 80,
       "tamano_px": [
-        303,
-        289
-      ]
-    },
-    {
-      "id": "rio_puente_piedra",
-      "nombre": "Río y puente de piedra",
-      "archivo": "rio_puente_piedra.png",
-      "miniatura": "miniaturas/rio_puente_piedra.jpg",
-      "precio_puntos": 80,
-      "tamano_px": [
-        303,
-        289
-      ]
-    },
-    {
-      "id": "fantasia_flotante",
-      "nombre": "Mundo flotante",
-      "archivo": "fantasia_flotante.png",
-      "miniatura": "miniaturas/fantasia_flotante.jpg",
-      "precio_puntos": 80,
-      "tamano_px": [
-        304,
-        289
-      ]
-    },
-    {
-      "id": "atardecer_tokio",
-      "nombre": "Atardecer en Tokio",
-      "archivo": "atardecer_tokio.png",
-      "miniatura": "miniaturas/atardecer_tokio.jpg",
-      "precio_puntos": 80,
-      "tamano_px": [
-        304,
-        282
-      ]
-    },
-    {
-      "id": "bosque_encantado",
-      "nombre": "Bosque encantado",
-      "archivo": "bosque_encantado.png",
-      "miniatura": "miniaturas/bosque_encantado.jpg",
-      "precio_puntos": 80,
-      "tamano_px": [
-        304,
-        282
-      ]
-    },
-    {
-      "id": "noche_estrellada",
-      "nombre": "Noche estrellada",
-      "archivo": "noche_estrellada.png",
-      "miniatura": "miniaturas/noche_estrellada.jpg",
-      "precio_puntos": 80,
-      "tamano_px": [
-        304,
-        282
-      ]
-    },
-    {
-      "id": "parque_mascotas",
-      "nombre": "Parque de mascotas",
-      "archivo": "parque_mascotas.png",
-      "miniatura": "miniaturas/parque_mascotas.jpg",
-      "precio_puntos": 80,
-      "tamano_px": [
-        305,
-        282
-      ]
-    },
-    {
-      "id": "tramas_manga_iconos",
-      "nombre": "Tramas manga",
-      "archivo": "tramas_manga_iconos.png",
-      "miniatura": "miniaturas/tramas_manga_iconos.jpg",
-      "precio_puntos": 80,
-      "tamano_px": [
-        304,
-        282
-      ]
-    },
-    {
-      "id": "jardin_japones_zen",
-      "nombre": "Jardín japonés zen",
-      "archivo": "jardin_japones_zen.png",
-      "miniatura": "miniaturas/jardin_japones_zen.jpg",
-      "precio_puntos": 80,
-      "tamano_px": [
-        304,
-        282
-      ]
-    },
-    {
-      "id": "colinas_cielo_ghibli",
-      "nombre": "Colinas y cielo",
-      "archivo": "colinas_cielo_ghibli.png",
-      "miniatura": "miniaturas/colinas_cielo_ghibli.jpg",
-      "precio_puntos": 80,
-      "tamano_px": [
-        304,
-        282
+        756,
+        1344
       ]
     },
     {
       "id": "salon_casa_manga",
       "nombre": "Salón japonés",
-      "archivo": "salon_casa_manga.png",
+      "archivo": "salon_casa_manga.jpg",
       "miniatura": "miniaturas/salon_casa_manga.jpg",
       "precio_puntos": 80,
       "tamano_px": [
-        305,
-        282
+        756,
+        1344
+      ]
+    },
+    {
+      "id": "estacion_tren_rural",
+      "nombre": "Estación de tren rural",
+      "archivo": "estacion_tren_rural.jpg",
+      "miniatura": "miniaturas/estacion_tren_rural.jpg",
+      "precio_puntos": 80,
+      "tamano_px": [
+        756,
+        1344
+      ]
+    },
+    {
+      "id": "playa_costa_anime",
+      "nombre": "Playa y mar",
+      "archivo": "playa_costa_anime.jpg",
+      "miniatura": "miniaturas/playa_costa_anime.jpg",
+      "precio_puntos": 80,
+      "tamano_px": [
+        756,
+        1344
+      ]
+    },
+    {
+      "id": "rio_puente_piedra",
+      "nombre": "Río y puente de piedra",
+      "archivo": "rio_puente_piedra.jpg",
+      "miniatura": "miniaturas/rio_puente_piedra.jpg",
+      "precio_puntos": 80,
+      "tamano_px": [
+        756,
+        1344
+      ]
+    },
+    {
+      "id": "parque_mascotas",
+      "nombre": "Parque de mascotas",
+      "archivo": "parque_mascotas.jpg",
+      "miniatura": "miniaturas/parque_mascotas.jpg",
+      "precio_puntos": 80,
+      "tamano_px": [
+        756,
+        1344
+      ]
+    },
+    {
+      "id": "colinas_cielo_ghibli",
+      "nombre": "Colinas y cielo",
+      "archivo": "colinas_cielo_ghibli.jpg",
+      "miniatura": "miniaturas/colinas_cielo_ghibli.jpg",
+      "precio_puntos": 80,
+      "tamano_px": [
+        756,
+        1344
+      ]
+    },
+    {
+      "id": "jardin_japones_zen",
+      "nombre": "Jardín japonés zen",
+      "archivo": "jardin_japones_zen.jpg",
+      "miniatura": "miniaturas/jardin_japones_zen.jpg",
+      "precio_puntos": 80,
+      "tamano_px": [
+        756,
+        1344
+      ]
+    },
+    {
+      "id": "tramas_manga_iconos",
+      "nombre": "Tramas manga",
+      "archivo": "tramas_manga_iconos.jpg",
+      "miniatura": "miniaturas/tramas_manga_iconos.jpg",
+      "precio_puntos": 80,
+      "tamano_px": [
+        756,
+        1344
+      ]
+    },
+    {
+      "id": "atardecer_tokio",
+      "nombre": "Atardecer en Tokio",
+      "archivo": "atardecer_tokio.jpg",
+      "miniatura": "miniaturas/atardecer_tokio.jpg",
+      "precio_puntos": 80,
+      "tamano_px": [
+        756,
+        1344
+      ]
+    },
+    {
+      "id": "bosque_encantado",
+      "nombre": "Bosque encantado",
+      "archivo": "bosque_encantado.jpg",
+      "miniatura": "miniaturas/bosque_encantado.jpg",
+      "precio_puntos": 80,
+      "tamano_px": [
+        756,
+        1344
+      ]
+    },
+    {
+      "id": "fantasia_flotante",
+      "nombre": "Mundo flotante",
+      "archivo": "fantasia_flotante.jpg",
+      "miniatura": "miniaturas/fantasia_flotante.jpg",
+      "precio_puntos": 80,
+      "tamano_px": [
+        756,
+        1344
       ]
     }
   ]

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { FONDO_DEFECTO } from './catalogoTienda';
+import { fondoIdValido, FONDO_DEFECTO } from './catalogoTienda';
 
 // Personalización de la escena 3D (Fase 2 del POC): color y/o textura
 // elegidos, por mascota y por grupo (de color o de textura — son claves
@@ -232,7 +232,11 @@ async function escribirTodoFondo(todo: MapaFondoPorMascota): Promise<void> {
 
 export async function obtenerFondoMascota(petId: string): Promise<string> {
   const todo = await leerTodoFondo();
-  return todo[petId] ?? FONDO_DEFECTO;
+  const guardado = todo[petId];
+  // Un fondo guardado puede haber sido retirado del catálogo (ver
+  // fondoIdValido): cae a FONDO_DEFECTO en vez de intentar pintar uno que ya
+  // no existe.
+  return guardado != null ? fondoIdValido(guardado) : FONDO_DEFECTO;
 }
 
 /** Guarda (o sobrescribe) el fondo elegido para esa mascota. */

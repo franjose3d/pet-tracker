@@ -175,32 +175,29 @@ export const catalogoFondos = require('../../../assets/temas-fondo/catalogo-fond
 
 // Metro necesita un require() estático por archivo; si se añade un fondo
 // nuevo al catálogo, su archivo (y miniatura, más abajo) también hay que
-// añadirlos aquí a mano.
+// añadirlos aquí a mano. Imágenes JPG verticales 756x1344 (ver catalogo-fondos.json v2).
 const ARCHIVO_FONDO: Record<string, number> = {
-  azotea_urbana: require('../../../assets/temas-fondo/azotea_urbana.png'),
-  playa_costa_anime: require('../../../assets/temas-fondo/playa_costa_anime.png'),
-  estacion_tren_rural: require('../../../assets/temas-fondo/estacion_tren_rural.png'),
-  camino_bambu: require('../../../assets/temas-fondo/camino_bambu.png'),
-  neon_nocturno: require('../../../assets/temas-fondo/neon_nocturno.png'),
-  biblioteca_cafe_manga: require('../../../assets/temas-fondo/biblioteca_cafe_manga.png'),
-  rio_puente_piedra: require('../../../assets/temas-fondo/rio_puente_piedra.png'),
-  fantasia_flotante: require('../../../assets/temas-fondo/fantasia_flotante.png'),
-  atardecer_tokio: require('../../../assets/temas-fondo/atardecer_tokio.png'),
-  bosque_encantado: require('../../../assets/temas-fondo/bosque_encantado.png'),
-  noche_estrellada: require('../../../assets/temas-fondo/noche_estrellada.png'),
-  parque_mascotas: require('../../../assets/temas-fondo/parque_mascotas.png'),
-  tramas_manga_iconos: require('../../../assets/temas-fondo/tramas_manga_iconos.png'),
-  jardin_japones_zen: require('../../../assets/temas-fondo/jardin_japones_zen.png'),
-  colinas_cielo_ghibli: require('../../../assets/temas-fondo/colinas_cielo_ghibli.png'),
-  salon_casa_manga: require('../../../assets/temas-fondo/salon_casa_manga.png'),
+  playa_costa_anime: require('../../../assets/temas-fondo/playa_costa_anime.jpg'),
+  estacion_tren_rural: require('../../../assets/temas-fondo/estacion_tren_rural.jpg'),
+  camino_bambu: require('../../../assets/temas-fondo/camino_bambu.jpg'),
+  neon_nocturno: require('../../../assets/temas-fondo/neon_nocturno.jpg'),
+  biblioteca_cafe_manga: require('../../../assets/temas-fondo/biblioteca_cafe_manga.jpg'),
+  rio_puente_piedra: require('../../../assets/temas-fondo/rio_puente_piedra.jpg'),
+  fantasia_flotante: require('../../../assets/temas-fondo/fantasia_flotante.jpg'),
+  atardecer_tokio: require('../../../assets/temas-fondo/atardecer_tokio.jpg'),
+  bosque_encantado: require('../../../assets/temas-fondo/bosque_encantado.jpg'),
+  parque_mascotas: require('../../../assets/temas-fondo/parque_mascotas.jpg'),
+  tramas_manga_iconos: require('../../../assets/temas-fondo/tramas_manga_iconos.jpg'),
+  jardin_japones_zen: require('../../../assets/temas-fondo/jardin_japones_zen.jpg'),
+  colinas_cielo_ghibli: require('../../../assets/temas-fondo/colinas_cielo_ghibli.jpg'),
+  salon_casa_manga: require('../../../assets/temas-fondo/salon_casa_manga.jpg'),
 };
-/** null para "gris" (o cualquier id sin archivo propio): se pinta con un color liso, no una imagen. */
+/** null para "gris" (o cualquier id sin archivo propio, p.ej. uno retirado del catálogo como azotea_urbana/noche_estrellada): se pinta con un color liso, no una imagen. */
 export function archivoPorFondoId(id: string): number | null {
   return ARCHIVO_FONDO[id] ?? null;
 }
 
 const MINIATURA_FONDO_POR_RUTA: Record<string, number> = {
-  'miniaturas/azotea_urbana.jpg': require('../../../assets/temas-fondo/miniaturas/azotea_urbana.jpg'),
   'miniaturas/playa_costa_anime.jpg': require('../../../assets/temas-fondo/miniaturas/playa_costa_anime.jpg'),
   'miniaturas/estacion_tren_rural.jpg': require('../../../assets/temas-fondo/miniaturas/estacion_tren_rural.jpg'),
   'miniaturas/camino_bambu.jpg': require('../../../assets/temas-fondo/miniaturas/camino_bambu.jpg'),
@@ -210,7 +207,6 @@ const MINIATURA_FONDO_POR_RUTA: Record<string, number> = {
   'miniaturas/fantasia_flotante.jpg': require('../../../assets/temas-fondo/miniaturas/fantasia_flotante.jpg'),
   'miniaturas/atardecer_tokio.jpg': require('../../../assets/temas-fondo/miniaturas/atardecer_tokio.jpg'),
   'miniaturas/bosque_encantado.jpg': require('../../../assets/temas-fondo/miniaturas/bosque_encantado.jpg'),
-  'miniaturas/noche_estrellada.jpg': require('../../../assets/temas-fondo/miniaturas/noche_estrellada.jpg'),
   'miniaturas/parque_mascotas.jpg': require('../../../assets/temas-fondo/miniaturas/parque_mascotas.jpg'),
   'miniaturas/tramas_manga_iconos.jpg': require('../../../assets/temas-fondo/miniaturas/tramas_manga_iconos.jpg'),
   'miniaturas/jardin_japones_zen.jpg': require('../../../assets/temas-fondo/miniaturas/jardin_japones_zen.jpg'),
@@ -227,6 +223,13 @@ export const FONDO_POR_ID: Record<string, (typeof catalogoFondos.fondos)[number]
 );
 
 export const FONDO_DEFECTO = 'gris';
+
+// Un fondo guardado por una mascota puede quedar huérfano si se retira del
+// catálogo (p.ej. azotea_urbana/noche_estrellada en la v2 de
+// catalogo-fondos.json): cae a FONDO_DEFECTO en vez de romper la pantalla.
+export function fondoIdValido(id: string): string {
+  return FONDO_POR_ID[id] != null ? id : FONDO_DEFECTO;
+}
 
 export function idFondo(id: string): string {
   return `fondo:${id}`;

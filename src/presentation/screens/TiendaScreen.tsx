@@ -351,12 +351,16 @@ export function TiendaScreen() {
             contentContainerStyle={styles.grid}
             renderItem={({ item }) => {
               const estado = estadoItem(item);
+              // Las miniaturas de Fondos son verticales (9:16, ver
+              // catalogo-fondos.json v2), a diferencia del resto de
+              // categorías (piezas/texturas/colores), que son cuadradas.
+              const estiloMiniatura = item.tipoAplicacion === 'fondo' ? styles.miniaturaFondo : styles.miniatura;
               return (
                 <TouchableOpacity style={styles.tarjeta} onPress={() => setItemSeleccionado(item)}>
                   {item.miniatura != null ? (
-                    <Image source={item.miniatura} style={styles.miniatura} />
+                    <Image source={item.miniatura} style={estiloMiniatura} resizeMode="cover" />
                   ) : (
-                    <View style={[styles.miniatura, { backgroundColor: item.hex ?? '#eee' }]} />
+                    <View style={[estiloMiniatura, { backgroundColor: item.hex ?? '#eee' }]} />
                   )}
                   <Text style={styles.nombreTarjeta} numberOfLines={1}>
                     {item.nombre}
@@ -381,9 +385,18 @@ export function TiendaScreen() {
               onPress={() => {}}
             >
               {itemSeleccionado.miniatura != null ? (
-                <Image source={itemSeleccionado.miniatura} style={styles.imagenGrande} />
+                <Image
+                  source={itemSeleccionado.miniatura}
+                  style={itemSeleccionado.tipoAplicacion === 'fondo' ? styles.imagenGrandeFondo : styles.imagenGrande}
+                  resizeMode="cover"
+                />
               ) : (
-                <View style={[styles.imagenGrande, { backgroundColor: itemSeleccionado.hex ?? '#eee' }]} />
+                <View
+                  style={[
+                    itemSeleccionado.tipoAplicacion === 'fondo' ? styles.imagenGrandeFondo : styles.imagenGrande,
+                    { backgroundColor: itemSeleccionado.hex ?? '#eee' },
+                  ]}
+                />
               )}
               <Text style={styles.nombreHoja}>{itemSeleccionado.nombre}</Text>
               {(() => {
@@ -482,6 +495,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   miniatura: { width: 90, height: 90, borderRadius: 8 },
+  // 9:16 (0.5625), igual que las miniaturas verticales de catalogo-fondos.json v2.
+  miniaturaFondo: { width: 90, aspectRatio: 9 / 16, borderRadius: 8 },
   nombreTarjeta: { fontSize: 13, fontWeight: '600', color: '#333' },
   estadoTarjeta: { fontSize: 12, color: '#666' },
   estadoEquipado: { color: '#5E6A3B', fontWeight: '700' },
@@ -489,6 +504,7 @@ const styles = StyleSheet.create({
   fondoHoja: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   hoja: { backgroundColor: '#fff', borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, alignItems: 'center', gap: 10 },
   imagenGrande: { width: 160, height: 160, borderRadius: 12 },
+  imagenGrandeFondo: { width: 160, aspectRatio: 9 / 16, borderRadius: 12 },
   nombreHoja: { fontSize: 18, fontWeight: 'bold', color: '#333' },
   precioHoja: { fontSize: 14, color: '#666' },
   botonesHoja: { flexDirection: 'row', gap: 12, marginTop: 8 },

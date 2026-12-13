@@ -13,7 +13,8 @@
   "paseo": "Iniciar/ver paseos",
   "deposiciones": "Registrar deposiciones hechas en casa (arenero; también para gatos)",
   "historial": "Abre la pestaña Historial clínico de la mascota",
-  "nombre": "Abre el editor del nombre de la mascota y del color del texto (toque sobre el cuadro colgado)"
+  "nombre": "Abre el editor del nombre de la mascota y del color del texto (toque sobre el cuadro colgado)",
+  "peso": "Registrar el peso de la mascota (báscula)"
  },
  "reglas_codigo": [
   "La acción de cada nodo está en extras.accion del glTF.",
@@ -155,6 +156,27 @@
    "tinte": "multiplicativo"
   },
   {
+   "nodo": "bascula",
+   "accion": "peso",
+   "interactivo": true,
+   "zona_toque": false,
+   "padre": null,
+   "posicion_m": [
+    0.513,
+    0.01,
+    0.117
+   ],
+   "medidas_m": [
+    0.182,
+    0.044,
+    0.269
+   ],
+   "triangulos": 1312,
+   "vertices": 1950,
+   "editable": "color",
+   "tinte": "multiplicativo"
+  },
+  {
    "nodo": "Hit_Botiquin",
    "accion": "medicina",
    "interactivo": false,
@@ -210,6 +232,25 @@
    ],
    "triangulos": 12,
    "vertices": 8
+  },
+  {
+   "nodo": "Hit_Bascula",
+   "accion": "peso",
+   "interactivo": false,
+   "zona_toque": true,
+   "padre": "bascula",
+   "posicion_m": [
+    0.513,
+    0.01,
+    0.117
+   ],
+   "medidas_m": [
+    0.235,
+    0.088,
+    0.322
+   ],
+   "triangulos": 12,
+   "vertices": 24
   },
   {
    "nodo": "Mueble",
@@ -659,7 +700,8 @@
     "Botiquin",
     "Arenero",
     "Correa",
-    "Cartilla"
+    "Cartilla",
+    "bascula"
    ],
    "nodos_planos": {
     "Cuadro": [

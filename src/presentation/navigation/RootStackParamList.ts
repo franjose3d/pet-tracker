@@ -13,4 +13,8 @@ export type RootStackParamList = {
   // "Cambiar" en la hoja de un juguete (ver juguetes de 3 slots), para abrir
   // la Tienda directamente en Juguetes con ese slot ya preseleccionado.
   Tienda: { categoriaInicial?: string; slotDestino?: 1 | 2 | 3 } | undefined;
+  // Se abre al tocar la cartilla del veterinario en el POC 3D (accion
+  // "historial"); replica las secciones de salud de ProfileScreen para la
+  // mascota activa (ver CartillaScreen).
+  Cartilla: undefined;
 };

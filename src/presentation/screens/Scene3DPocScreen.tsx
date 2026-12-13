@@ -29,6 +29,7 @@ import {
   useWorkletEffect,
 } from 'react-native-filament';
 import { DroppingFormModal, DroppingFormValues } from '../components/DroppingFormModal';
+import { WeightFormModal, WeightFormValues } from '../components/WeightFormModal';
 import { PetNameFormModal, PetNameFormValues } from '../components/PetNameFormModal';
 import { useDependencies } from '../context/DependencyContext';
 import { useActivePet } from '../context/ActivePetContext';
@@ -74,6 +75,14 @@ import {
 // require() estático para resolver y empaquetar el asset.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const sceneAsset = require('../../../assets/3d/escena-perro-manga.glb');
+// Báscula: pieza FIJA de la escena (no va en la Tienda, no tiene slot, no se
+// recarga al cambiar de mascota), exportada como .glb propio en vez de ir
+// dentro de escena-perro-manga.glb. Su nodo "bascula" (y el hijo invisible
+// "Hit_Bascula") están registrados a mano en escena-perro.json junto al resto
+// de objetos (Correa/Cartilla/...) para que ACCION_POR_NODO/NODOS_COLOREABLES
+// los traten igual, aunque su malla cargue de este archivo aparte.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const basculaAsset = require('../../../assets/3d/bascula.glb');
 const sceneSpec = require('../../../assets/3d/escena-perro.json') as {
   objetos: {
     nodo: string;
@@ -262,8 +271,12 @@ const ASPECTO_ORIGINAL_POR_GRUPO_EFECTIVO: Record<string, string> = (() => {
 // diferencia de Cama/Mueble/Alfombra/Plato (arriba, que solo cambian el
 // DEFECTO y siguen siendo tintables), aquí se ignora cualquier color
 // guardado o elegido porque todo el color ya está horneado en su textura.
+// A diferencia de Arenero/Botiquin/Correa/Cartilla (multiplicativos que de
+// momento se dejan siempre en blanco arriba, sin tocarlos), la báscula sí
+// debe teñirse de verdad: el encargo pide un tinte multiplicativo real.
+const GRUPOS_MULTIPLICATIVOS_TENIBLES_EN_MANGA = ['bascula'];
 const GRUPOS_FORZADOS_BLANCO_EN_MANGA = Object.keys(NODOS_POR_GRUPO_COLOR).filter(
-  (grupo) => !GRUPOS_BLANCOS_EN_MANGA.includes(grupo)
+  (grupo) => !GRUPOS_BLANCOS_EN_MANGA.includes(grupo) && !GRUPOS_MULTIPLICATIVOS_TENIBLES_EN_MANGA.includes(grupo)
 );
 
 // Este grupo de TEXTURA (no de color) se ignora si no se ha elegido
@@ -722,6 +735,23 @@ function Scene3DPocContent({
     return () => scene.removeEntities(visibles);
   }, [modelAsset, scene]);
 
+  // --- Báscula (pieza fija, siempre cargada, sin slot: ver basculaAsset) ---
+  const modelBascula = useModel(basculaAsset, { addToScene: false });
+  const basculaAssetCargado = modelBascula.state === 'loaded' ? modelBascula.asset : null;
+  // Igual que el efecto de arriba: se añade todo menos Hit_Bascula (zona de
+  // toque invisible). basculaAsset es un require() estático siempre igual
+  // (no depende de la mascota activa), así que esto nunca se desmonta/
+  // remonta al cambiar de mascota.
+  useEffect(() => {
+    if (basculaAssetCargado == null) return;
+    const asset = basculaAssetCargado;
+    const hitEntity = asset.getFirstEntityByName('Hit_Bascula');
+    const visibles = asset.getEntities().filter((e) => e.id !== hitEntity?.id);
+    scene.addEntities(visibles);
+    return () => scene.removeEntities(visibles);
+  }, [basculaAssetCargado, scene]);
+  const basculaEntity = basculaAssetCargado?.getFirstEntityByName('bascula') ?? null;
+
   // Mientras un tipo tenga una pieza de catálogo activa (ver
   // PiezaCatalogoActiva más abajo), se quitan de la escena los nodos
   // originales de ese tipo (NODOS_ESCENA_POR_TIPO) para que no se solapen con
@@ -856,8 +886,11 @@ function Scene3DPocContent({
       if (grupo == null) continue;
       resultado[grupo] = [{ entity: entidadPorTipo[tipo] }];
     }
+    // La báscula vive en su propio modelo (basculaAsset), no en modelAsset:
+    // su entity nunca sale del bucle de arriba, hay que añadirla a mano.
+    if (basculaEntity != null) resultado['bascula'] = [{ entity: basculaEntity }];
     return resultado;
-  }, [modelAsset, entidadPorTipo]);
+  }, [modelAsset, entidadPorTipo, basculaEntity]);
 
   // Defectos de Restablecer en Colores (ver DEFECTO_LINEAL_POR_MATERIAL_EFECTIVO).
   const defectoPorMaterial = DEFECTO_LINEAL_POR_MATERIAL_EFECTIVO;
@@ -1121,6 +1154,7 @@ const NAVEGACION_POR_ACCION: Record<string, (navigation: any) => void> = {
   comida: (navigation) => navigation.navigate('PetEvent' as never, { type: 'feeding' } as never),
   medicina: (navigation) => navigation.navigate('PetEvent' as never, { type: 'medication' } as never),
   paseo: (navigation) => navigation.navigate('Walk' as never),
+  historial: (navigation) => navigation.navigate('Cartilla' as never),
 };
 
 export function Scene3DPocScreen() {
@@ -1133,11 +1167,22 @@ export function Scene3DPocScreen() {
   // StyleSheet.absoluteFill, así que se le da width/height en píxeles.
   const { width: anchoVentana, height: altoVentana } = useWindowDimensions();
   const [ultimo, setUltimo] = useState('Toca un objeto');
-  const { recordDroppingUseCase, gpsService, checkIntestinalHealthAlertUseCase, updatePetUseCase } =
-    useDependencies();
+  const {
+    recordDroppingUseCase,
+    gpsService,
+    checkIntestinalHealthAlertUseCase,
+    updatePetUseCase,
+    recordWeightUseCase,
+  } = useDependencies();
   const { activePet, pets, isLoading: cargandoPet, refreshPets, selectPet } = useActivePet();
   const [isDroppingVisible, setIsDroppingVisible] = useState(false);
   const [isSavingDropping, setIsSavingDropping] = useState(false);
+  // Acción "peso" (doble toque en la báscula): mismo flujo que tenía el botón
+  // "⚖️ Peso" que se quitó de la Cartilla (ver WeightFormModal/
+  // recordWeightUseCase en ProfileScreen) — aquí vive en el POC 3D porque
+  // ahora es la báscula, no un botón, quien lo dispara.
+  const [isWeightVisible, setIsWeightVisible] = useState(false);
+  const [isSavingWeight, setIsSavingWeight] = useState(false);
   const [isNameEditVisible, setIsNameEditVisible] = useState(false);
   const [isSavingName, setIsSavingName] = useState(false);
   // Hoja "Cambiar"/"Guardar" al tocar dos veces un juguete ya colocado (ver
@@ -1545,6 +1590,33 @@ export function Scene3DPocScreen() {
     }
   };
 
+  // Mismo caso de uso que ProfileScreen.handleSaveWeight (el botón "⚖️ Peso"
+  // que se quitó de la Cartilla, ver CartillaScreen): se guarda el peso, y al
+  // reabrir la Cartilla su propio useFocusEffect vuelve a leer
+  // getPetWeightHistoryUseCase y ya aparece, sin ningún aviso cruzado entre
+  // pantallas.
+  const handleSaveWeight = async (values: WeightFormValues) => {
+    if (!activePet) return;
+    setIsSavingWeight(true);
+    try {
+      await recordWeightUseCase.execute({
+        petId: activePet.id,
+        weightKg: values.weightKg,
+        notes: values.notes,
+      });
+      setIsWeightVisible(false);
+      Alert.alert('¡Registrado!', '⚖️ Peso guardado con éxito.');
+    } catch (error) {
+      console.error('Error al registrar el peso:', error);
+      Alert.alert(
+        'No se pudo registrar',
+        error instanceof Error ? error.message : 'Ocurrió un problema al guardar el peso. Inténtalo de nuevo.',
+      );
+    } finally {
+      setIsSavingWeight(false);
+    }
+  };
+
   // Reutiliza el nombre de la mascota (editarlo aquí cambia Pet.name, igual que
   // en SettingsScreen) y añade solo colorNombre; hay que repetir el resto de
   // campos porque UpdatePetUseCase reconstruye el Pet entero desde el DTO.
@@ -1581,6 +1653,10 @@ export function Scene3DPocScreen() {
     }
     if (accion === 'deposiciones') {
       setIsDroppingVisible(true);
+      return;
+    }
+    if (accion === 'peso') {
+      setIsWeightVisible(true);
       return;
     }
     if (accion === 'nombre') {
@@ -1830,6 +1906,12 @@ export function Scene3DPocScreen() {
         showPlaceField
         onClose={() => setIsDroppingVisible(false)}
         onSubmit={handleSaveDropping}
+      />
+      <WeightFormModal
+        visible={isWeightVisible}
+        isSubmitting={isSavingWeight}
+        onClose={() => setIsWeightVisible(false)}
+        onSubmit={handleSaveWeight}
       />
       <PetNameFormModal
         visible={isNameEditVisible}

@@ -413,6 +413,27 @@ const PAN_SPEED = 0.0025;
 // A partir de este punto del límite (0..1) el paneo empieza a frenarse en vez
 // de parar en seco (ver amortiguarCercaLimite).
 const ZONA_RESISTENCIA_PANEO = 0.7;
+// El paneo de 1 dedo, además de orbitar (yaw/pitch arriba), desplaza el punto
+// al que mira la cámara (TARGET) dentro de la habitación: antes, al hacer
+// zoom cerca de un objeto que no fuera TARGET (la percha, la cartilla...), no
+// había forma de "moverse" a otra zona sin alejar el zoom primero, porque
+// orbitar alrededor de un punto fijo no acerca a lo que está lejos de él. El
+// desplazamiento se calcula en ejes de CÁMARA (no del mundo: con
+// BASE_YAW≈-1.69 el eje horizontal de pantalla no coincide con X del mundo),
+// y su peso crece cuanto más cerca está el zoom (ver panPeso en
+// panResponder), para no tocar la sensación ya afinada del giro a distancia
+// normal. Límites: X/Z conservadores (habitación de ~1.27×1.27 m, TARGET
+// cerca del centro); Y asimétrico porque TARGET.y=0.3 no está centrado en la
+// habitación (suelo≈0, techo≈1.2).
+const TARGET_PAN_LIMIT_X = 0.55; // metros
+const TARGET_PAN_LIMIT_Z = 0.55; // metros
+const TARGET_PAN_LIMIT_Y_MIN = -0.25; // metros (TARGET.y + esto = 0.05, cerca del suelo)
+const TARGET_PAN_LIMIT_Y_MAX = 0.6; // metros (TARGET.y + esto = 0.9, dentro de la pared)
+// m por "unidad de zoom": el desplazamiento real por píxel es esto por la
+// distancia actual de la cámara (ver k en panResponder), para que se note
+// igual de rápido estando lejos que cerca. Pendiente de afinar en el móvil,
+// igual que el signo de cada eje.
+const TARGET_PAN_SPEED_POR_METRO = 0.0008;
 
 // Aplica `delta` a `valor` con resistencia progresiva cerca de ±limite: según
 // valor se acerca al límite EN LA DIRECCIÓN de delta, el propio delta se
@@ -432,6 +453,16 @@ function amortiguarCercaLimite(valor: number, delta: number, limite: number): nu
     }
   }
   return Math.min(limite, Math.max(-limite, valor + delta * factor));
+}
+
+// Igual que amortiguarCercaLimite, pero para un rango [minimo, maximo] que no
+// está centrado en 0 (ver TARGET_PAN_LIMIT_Y_*): reutiliza la misma función
+// desplazando al centro del rango y volviendo a desplazar el resultado.
+function amortiguarCercaLimiteEntre(valor: number, delta: number, minimo: number, maximo: number): number {
+  'worklet';
+  const centro = (minimo + maximo) / 2;
+  const medioRango = (maximo - minimo) / 2;
+  return centro + amortiguarCercaLimite(valor - centro, delta, medioRango);
 }
 
 // Fondo "gris" de la Tienda (id FONDO_DEFECTO): color liso, el mismo que
@@ -874,6 +905,12 @@ function Scene3DPocContent({
   // Paneo con 1 dedo, ya acotado a ±PAN_*_LIMIT al escribirlo (ver panResponder)
   const yawOffset = useSharedValue(0);
   const pitchOffset = useSharedValue(0);
+  // Desplazamiento 3D del punto al que mira la cámara (TARGET), también
+  // acotado a ±TARGET_PAN_LIMIT_* al escribirlo (ver panResponder/
+  // amortiguarCercaLimite(Entre)).
+  const targetOffsetX = useSharedValue(0);
+  const targetOffsetY = useSharedValue(0);
+  const targetOffsetZ = useSharedValue(0);
   const aspectoPrevio = useSharedValue(0);
 
   // Al cambiar de mascota (swipe u otro medio) vuelve al encuadre frontal: un
@@ -883,7 +920,13 @@ function Scene3DPocContent({
     yawOffset.value = 0;
     // eslint-disable-next-line react-hooks/immutability
     pitchOffset.value = 0;
-  }, [petId, yawOffset, pitchOffset]);
+    // eslint-disable-next-line react-hooks/immutability
+    targetOffsetX.value = 0;
+    // eslint-disable-next-line react-hooks/immutability
+    targetOffsetY.value = 0;
+    // eslint-disable-next-line react-hooks/immutability
+    targetOffsetZ.value = 0;
+  }, [petId, yawOffset, pitchOffset, targetOffsetX, targetOffsetY, targetOffsetZ]);
 
   // Entity del Cuadro, para aplicarle la textura del nombre (ver más abajo) y
   // para que el entity exista antes de generarla.
@@ -972,11 +1015,29 @@ function Scene3DPocContent({
     const yaw = BASE_YAW + yawOffset.value;
     const pitch = BASE_PITCH + pitchOffset.value;
     const d = distancia.value;
-    const eyeX = TARGET[0] + d * Math.cos(pitch) * Math.sin(yaw);
-    const eyeY = TARGET[1] + d * Math.sin(pitch);
-    const eyeZ = TARGET[2] + d * Math.cos(pitch) * Math.cos(yaw);
-    camera.lookAt([eyeX, eyeY, eyeZ], TARGET, [0, 1, 0]);
-  }, [view, camera, distancia, yawOffset, pitchOffset, aspectoPrevio]);
+    // El punto al que mira la cámara ya no es siempre TARGET: el paneo de 1
+    // dedo lo desplaza dentro de la habitación (ver TARGET_PAN_LIMIT_*), para
+    // poder recorrerla de cerca sin tener que alejar el zoom.
+    const target: [number, number, number] = [
+      TARGET[0] + targetOffsetX.value,
+      TARGET[1] + targetOffsetY.value,
+      TARGET[2] + targetOffsetZ.value,
+    ];
+    const eyeX = target[0] + d * Math.cos(pitch) * Math.sin(yaw);
+    const eyeY = target[1] + d * Math.sin(pitch);
+    const eyeZ = target[2] + d * Math.cos(pitch) * Math.cos(yaw);
+    camera.lookAt([eyeX, eyeY, eyeZ], target, [0, 1, 0]);
+  }, [
+    view,
+    camera,
+    distancia,
+    yawOffset,
+    pitchOffset,
+    targetOffsetX,
+    targetOffsetY,
+    targetOffsetZ,
+    aspectoPrevio,
+  ]);
 
   // --- Nombre pintado en el Cuadro (textura, no overlay) ---
   // Se dibuja una vez al montar (con el nombre/color iniciales) y cada vez
@@ -1058,13 +1119,59 @@ function Scene3DPocContent({
           // propósito ("agarrar" la escena): arrastrar arriba (dy<0) debe
           // verse por debajo (pitch baja), arrastrar a la derecha (dx>0) debe
           // girar la escena hacia la derecha (yaw baja).
+          //
+          // Además de orbitar, el mismo arrastre desplaza el punto al que
+          // mira la cámara (targetOffsetX/Y/Z), en EJES DE CÁMARA (no del
+          // mundo: con BASE_YAW≈-1.69 el eje horizontal de pantalla no
+          // coincide con X del mundo) — "right" es el eje horizontal de
+          // pantalla proyectado sobre el plano del suelo. panPeso mezcla
+          // ambos efectos según el zoom: a DIST_INICIAL solo se orbita
+          // (como antes), cuanto más cerca (hacia DIST_MIN) más se desplaza
+          // el punto de mira, para poder recorrer la habitación de cerca sin
+          // alejar el zoom. Signo/velocidad (TARGET_PAN_SPEED_POR_METRO)
+          // pendientes de afinar en el móvil.
           if (panTouch.current != null) {
             const dx = touch.pageX - panTouch.current.x;
             const dy = touch.pageY - panTouch.current.y;
+            const yawActual = BASE_YAW + yawOffset.value;
+            const panPeso = Math.min(
+              1,
+              Math.max(0, (DIST_INICIAL - distancia.value) / (DIST_INICIAL - DIST_MIN))
+            );
+            const k = distancia.value * TARGET_PAN_SPEED_POR_METRO;
+            const rightX = Math.cos(yawActual);
+            const rightZ = -Math.sin(yawActual);
             // eslint-disable-next-line react-hooks/immutability
-            yawOffset.value = amortiguarCercaLimite(yawOffset.value, -dx * PAN_SPEED, PAN_YAW_LIMIT);
+            yawOffset.value = amortiguarCercaLimite(
+              yawOffset.value,
+              -dx * PAN_SPEED * (1 - 0.7 * panPeso),
+              PAN_YAW_LIMIT
+            );
             // eslint-disable-next-line react-hooks/immutability
-            pitchOffset.value = amortiguarCercaLimite(pitchOffset.value, dy * PAN_SPEED, PAN_PITCH_LIMIT);
+            pitchOffset.value = amortiguarCercaLimite(
+              pitchOffset.value,
+              dy * PAN_SPEED * (1 - 0.7 * panPeso),
+              PAN_PITCH_LIMIT
+            );
+            // eslint-disable-next-line react-hooks/immutability
+            targetOffsetX.value = amortiguarCercaLimite(
+              targetOffsetX.value,
+              -rightX * dx * k * panPeso,
+              TARGET_PAN_LIMIT_X
+            );
+            // eslint-disable-next-line react-hooks/immutability
+            targetOffsetZ.value = amortiguarCercaLimite(
+              targetOffsetZ.value,
+              -rightZ * dx * k * panPeso,
+              TARGET_PAN_LIMIT_Z
+            );
+            // eslint-disable-next-line react-hooks/immutability
+            targetOffsetY.value = amortiguarCercaLimiteEntre(
+              targetOffsetY.value,
+              dy * k * panPeso,
+              TARGET_PAN_LIMIT_Y_MIN,
+              TARGET_PAN_LIMIT_Y_MAX
+            );
           }
           panTouch.current = { x: touch.pageX, y: touch.pageY };
         },
@@ -1085,7 +1192,7 @@ function Scene3DPocContent({
           toqueActual.current = null;
         },
       }),
-    [distancia, yawOffset, pitchOffset, intentarToque]
+    [distancia, yawOffset, pitchOffset, targetOffsetX, targetOffsetY, targetOffsetZ, intentarToque]
   );
 
   return (

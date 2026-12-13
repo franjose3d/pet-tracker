@@ -121,9 +121,19 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=tu-clave-anon-publica
 
 1. Crea un proyecto nuevo en [supabase.com](https://supabase.com).
 2. Abre el **SQL Editor** del proyecto.
-3. Pega y ejecuta, en orden, el contenido de [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql), [`supabase/migrations/0002_add_pet_species_gender.sql`](supabase/migrations/0002_add_pet_species_gender.sql) y [`supabase/migrations/0003_walk_multi_pet.sql`](supabase/migrations/0003_walk_multi_pet.sql).
+3. Pega y ejecuta, **en orden**, el contenido de cada archivo de
+   [`supabase/migrations/`](supabase/migrations/) (0001 a 0007 a día de hoy;
+   si tu proyecto ya tiene alguno aplicado, sigue por el siguiente número).
 
-Esto crea las tablas `pets`, `walks` y `droppings`, con **Row Level Security** habilitada para que cada usuario solo pueda ver/editar sus propios datos (`auth.uid() = user_id`), triggers de `updated_at` y columnas `deleted_at` preparadas para eliminaciones sincronizadas (usadas hoy por el borrado de mascotas). La segunda migración añade `species` y `gender` a `pets`; la tercera convierte `walks` en paseos multi-mascota (`pet_ids` en vez de `pet_id`).
+Esto crea las tablas `pets`, `walks`, `droppings` y `pet_weights`, con **Row
+Level Security** habilitada para que cada usuario solo pueda ver/editar sus
+propios datos (`auth.uid() = user_id`), triggers de `updated_at` y columnas
+`deleted_at` preparadas para eliminaciones sincronizadas (usadas hoy por el
+borrado de mascotas). Migraciones posteriores a la 0001 van añadiendo columnas
+y tablas sueltas (`species`/`gender`, paseos multi-mascota con `pet_ids`,
+`goes_on_walks`, historial de peso, `color_nombre`...) — si ves en la app un
+aviso de sincronización mencionando una columna o tabla que "no existe",
+casi siempre es que falta ejecutar la migración correspondiente aquí.
 
 ### 4. Ejecutar la app
 

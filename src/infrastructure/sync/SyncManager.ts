@@ -48,20 +48,65 @@ export class SyncManager {
   }
 
   async syncNow(): Promise<void> {
+    const ahora = Date.now();
     const pending = await this.syncQueue.list();
+    const petOps = pending.filter((op) => op.entity === 'pet');
+    const otrosOps = pending.filter((op) => op.entity !== 'pet');
 
-    for (const op of pending) {
-      try {
-        const handled = await this.processOperation(op);
-        if (handled) {
-          await this.syncQueue.remove(op.entity, op.entityId);
-        }
-      } catch (error) {
-        console.warn(
-          `No se pudo sincronizar ${op.entity}:${op.entityId}, se reintentará más tarde:`,
-          error,
-        );
+    // Las mascotas se sincronizan siempre primero: paseos/deposiciones/pesos
+    // dependen de que su mascota ya exista en la nube (clave foránea). Si no
+    // se respeta este orden, un hijo puede intentar subirse antes de que su
+    // mascota llegue y fallar por la restricción, aunque la mascota esté a
+    // punto de subirse en la misma pasada.
+    for (const op of petOps) {
+      await this.intentar(op, ahora);
+    }
+
+    // Tras intentarlas, las que SIGAN en cola son mascotas que no se
+    // pudieron subir todavía: sus hijos esperan a la siguiente vuelta en vez
+    // de intentarlo igualmente y fallar por la FK (evita el aviso repetido
+    // "droppings_pet_id_fkey" mientras la mascota sigue sin sincronizar).
+    const mascotasPendientes = new Set(
+      (await this.syncQueue.listByEntity('pet')).map((op) => op.entityId),
+    );
+
+    for (const op of otrosOps) {
+      const esperaMascota = this.mascotasRequeridasPor(op).some((id) => mascotasPendientes.has(id));
+      if (esperaMascota) continue;
+      await this.intentar(op, ahora);
+    }
+  }
+
+  /** IDs de mascota de las que depende `op` (clave foránea en Supabase). */
+  private mascotasRequeridasPor(op: QueuedOperation): string[] {
+    if (op.entity === 'dropping' || op.entity === 'weight') {
+      const petId = (op.payload as { petId?: string }).petId;
+      return petId ? [petId] : [];
+    }
+    if (op.entity === 'walk') {
+      return (op.payload as { petIds?: string[] }).petIds ?? [];
+    }
+    return [];
+  }
+
+  /**
+   * Intenta `op` si ya le tocaba (ver `nextAttemptAt`/backoff en SyncQueue);
+   * si falla, registra el fallo para que el próximo intento espere más.
+   */
+  private async intentar(op: QueuedOperation, ahora: number): Promise<void> {
+    if (new Date(op.nextAttemptAt!).getTime() > ahora) return;
+
+    try {
+      const handled = await this.processOperation(op);
+      if (handled) {
+        await this.syncQueue.remove(op.entity, op.entityId);
       }
+    } catch (error) {
+      await this.syncQueue.markAttemptFailed(op.entity, op.entityId);
+      console.warn(
+        `No se pudo sincronizar ${op.entity}:${op.entityId} (intento ${op.attempts! + 1}), se reintentará más tarde:`,
+        error,
+      );
     }
   }
 

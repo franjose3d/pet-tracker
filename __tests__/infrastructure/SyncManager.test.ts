@@ -276,4 +276,110 @@ describe('SyncManager.syncNow', () => {
     expect(remoteWalkRepository.walks).toHaveLength(1);
     expect(await queue.list()).toHaveLength(0);
   });
+
+  it('si la mascota no se puede subir todavía, sus deposiciones/paseos esperan en vez de fallar por la FK', async () => {
+    const queue = new SyncQueue();
+    const remotePetRepository = new InMemoryPetRepository();
+    remotePetRepository.shouldFail = true; // la mascota sigue sin poder subirse
+    const remoteDroppingRepository = new InMemoryDroppingRepository();
+    const remoteWalkRepository = new InMemoryWalkRepository();
+
+    await queue.enqueue({
+      entity: 'pet',
+      entityId: 'pet-1',
+      type: 'upsert',
+      payload: { id: 'pet-1', userId: 'user-1', name: 'Max' },
+    });
+    await queue.enqueue({
+      entity: 'dropping',
+      entityId: 'drop-1',
+      type: 'upsert',
+      payload: { id: 'drop-1', petId: 'pet-1', timestamp: new Date().toISOString() },
+    });
+    await queue.enqueue({
+      entity: 'walk',
+      entityId: 'walk-1',
+      type: 'upsert',
+      payload: {
+        id: 'walk-1',
+        petIds: ['pet-1'],
+        startTime: new Date().toISOString(),
+        route: [],
+        distanceMeters: 0,
+      },
+    });
+
+    const manager = new SyncManager(queue, {
+      pet: remotePetRepository,
+      dropping: remoteDroppingRepository,
+      walk: remoteWalkRepository,
+    });
+    await manager.syncNow();
+
+    // Ninguno de los dos hijos llegó a intentarse: el repositorio remoto
+    // sigue vacío, y sus operaciones siguen en cola con 0 intentos (no se
+    // penalizan por esperar a su mascota).
+    expect(remoteDroppingRepository.droppings).toHaveLength(0);
+    expect(remoteWalkRepository.walks).toHaveLength(0);
+    const pendientes = await queue.list();
+    expect(pendientes).toHaveLength(3);
+    const drop = pendientes.find((op) => op.entity === 'dropping')!;
+    const walk = pendientes.find((op) => op.entity === 'walk')!;
+    expect(drop.attempts).toBe(0);
+    expect(walk.attempts).toBe(0);
+  });
+
+  it('en cuanto la mascota sube, sus hijos se sincronizan en la siguiente pasada', async () => {
+    const queue = new SyncQueue();
+    const remotePetRepository = new InMemoryPetRepository();
+    const remoteDroppingRepository = new InMemoryDroppingRepository();
+
+    await queue.enqueue({
+      entity: 'pet',
+      entityId: 'pet-1',
+      type: 'upsert',
+      payload: { id: 'pet-1', userId: 'user-1', name: 'Max' },
+    });
+    await queue.enqueue({
+      entity: 'dropping',
+      entityId: 'drop-1',
+      type: 'upsert',
+      payload: { id: 'drop-1', petId: 'pet-1', timestamp: new Date().toISOString() },
+    });
+
+    const manager = new SyncManager(queue, {
+      pet: remotePetRepository,
+      dropping: remoteDroppingRepository,
+    });
+    await manager.syncNow();
+
+    expect(remotePetRepository.pets).toHaveLength(1);
+    expect(remoteDroppingRepository.droppings).toHaveLength(1);
+    expect(await queue.list()).toHaveLength(0);
+  });
+
+  it('tras un fallo, no reintenta de inmediato en la siguiente pasada (espera el backoff)', async () => {
+    const queue = new SyncQueue();
+    const remotePetRepository = new InMemoryPetRepository();
+    remotePetRepository.shouldFail = true;
+
+    await queue.enqueue({
+      entity: 'pet',
+      entityId: 'pet-1',
+      type: 'upsert',
+      payload: { id: 'pet-1', userId: 'user-1', name: 'Max' },
+    });
+
+    const manager = new SyncManager(queue, { pet: remotePetRepository });
+    await manager.syncNow();
+    expect((await queue.list())[0].attempts).toBe(1);
+
+    // Ahora el remoto "se arregla", pero como el backoff del intento 1
+    // todavía no ha pasado, esta segunda pasada no debe ni intentarlo.
+    remotePetRepository.shouldFail = false;
+    await manager.syncNow();
+
+    expect(remotePetRepository.pets).toHaveLength(0);
+    expect((await queue.list())[0].attempts).toBe(1);
+  });
 });

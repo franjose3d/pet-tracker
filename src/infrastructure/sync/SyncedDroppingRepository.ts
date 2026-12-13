@@ -49,6 +49,7 @@ export class SyncedDroppingRepository implements IDroppingRepository {
       .save(dropping)
       .then(() => this.syncQueue.remove('dropping', dropping.id))
       .catch((error) => {
+        this.syncQueue.markAttemptFailed('dropping', dropping.id).catch(() => {});
         console.warn(
           `No se pudo sincronizar la deposición ${dropping.id} ahora, se reintentará más tarde:`,
           error,

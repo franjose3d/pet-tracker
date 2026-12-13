@@ -69,6 +69,10 @@ export class SyncedPetRepository implements IPetRepository {
       .save(pet)
       .then(() => this.syncQueue.remove('pet', pet.id))
       .catch((error) => {
+        // Arranca el backoff ya desde este primer intento (ver SyncQueue):
+        // si no hay red o Supabase falla, el siguiente intento (desde
+        // SyncManager) espera en vez de repetirlo de inmediato.
+        this.syncQueue.markAttemptFailed('pet', pet.id).catch(() => {});
         console.warn(
           `No se pudo sincronizar la mascota ${pet.id} ahora, se reintentará más tarde:`,
           error,
@@ -81,6 +85,7 @@ export class SyncedPetRepository implements IPetRepository {
       .delete(petId)
       .then(() => this.syncQueue.remove('pet', petId))
       .catch((error) => {
+        this.syncQueue.markAttemptFailed('pet', petId).catch(() => {});
         console.warn(
           `No se pudo sincronizar el borrado de la mascota ${petId} ahora, se reintentará más tarde:`,
           error,

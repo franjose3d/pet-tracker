@@ -45,6 +45,7 @@ export class SyncedWeightRepository implements IWeightRepository {
       .save(entry)
       .then(() => this.syncQueue.remove('weight', entry.id))
       .catch((error) => {
+        this.syncQueue.markAttemptFailed('weight', entry.id).catch(() => {});
         console.warn(
           `No se pudo sincronizar el peso ${entry.id} ahora, se reintentará más tarde:`,
           error,

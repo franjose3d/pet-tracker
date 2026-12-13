@@ -54,6 +54,7 @@ export class SyncedWalkRepository implements IWalkRepository {
       .save(walk)
       .then(() => this.syncQueue.remove('walk', walk.id))
       .catch((error) => {
+        this.syncQueue.markAttemptFailed('walk', walk.id).catch(() => {});
         console.warn(
           `No se pudo sincronizar el paseo ${walk.id} ahora, se reintentará más tarde:`,
           error,

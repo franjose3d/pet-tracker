@@ -163,7 +163,7 @@
         "habitacion_paredes"
       ],
       "precio_puntos": 40,
-      "en_app": false,
+      "en_app": true,
       "nota": "Estilo plano pastel",
       "miniatura": "miniaturas/textura_mar_claro.png"
     },
@@ -186,7 +186,7 @@
         "habitacion_paredes"
       ],
       "precio_puntos": 40,
-      "en_app": false,
+      "en_app": true,
       "nota": "Fondo crema",
       "miniatura": "miniaturas/textura_gatos_acuarela.png"
     },
@@ -209,7 +209,7 @@
         "habitacion_paredes"
       ],
       "precio_puntos": 40,
-      "en_app": false,
+      "en_app": true,
       "nota": "Estilo plano",
       "miniatura": "miniaturas/textura_gatos_planos.png"
     },
@@ -232,7 +232,7 @@
         "habitacion_paredes"
       ],
       "precio_puntos": 40,
-      "en_app": false,
+      "en_app": true,
       "nota": "Fondo verde salvia",
       "miniatura": "miniaturas/textura_bosque_verde.png"
     },
@@ -255,7 +255,7 @@
         "habitacion_paredes"
       ],
       "precio_puntos": 40,
-      "en_app": false,
+      "en_app": true,
       "nota": "Mismo dibujo, fondo claro",
       "miniatura": "miniaturas/textura_bosque_claro.png"
     },
@@ -278,7 +278,7 @@
         "habitacion_paredes"
       ],
       "precio_puntos": 40,
-      "en_app": false,
+      "en_app": true,
       "nota": "",
       "miniatura": "miniaturas/textura_campamento.png"
     },
@@ -301,7 +301,7 @@
         "habitacion_paredes"
       ],
       "precio_puntos": 40,
-      "en_app": false,
+      "en_app": true,
       "nota": "",
       "miniatura": "miniaturas/textura_safari.png"
     },
@@ -324,7 +324,7 @@
         "habitacion_paredes"
       ],
       "precio_puntos": 40,
-      "en_app": false,
+      "en_app": true,
       "nota": "",
       "miniatura": "miniaturas/textura_selva.png"
     },
@@ -347,7 +347,7 @@
         "habitacion_paredes"
       ],
       "precio_puntos": 40,
-      "en_app": false,
+      "en_app": true,
       "nota": "",
       "miniatura": "miniaturas/textura_desierto.png"
     },
@@ -370,7 +370,7 @@
         "habitacion_paredes"
       ],
       "precio_puntos": 40,
-      "en_app": false,
+      "en_app": true,
       "nota": "",
       "miniatura": "miniaturas/textura_nubes.png"
     },
@@ -393,7 +393,7 @@
         "habitacion_paredes"
       ],
       "precio_puntos": 40,
-      "en_app": false,
+      "en_app": true,
       "nota": "",
       "miniatura": "miniaturas/textura_estrellas.png"
     }

@@ -42,6 +42,7 @@ import {
   catalogoTexturas,
   FONDO_DEFECTO,
   GRUPO_COLOR_POR_TIPO,
+  miniaturaDe,
   NODOS_ESCENA_POR_TIPO,
   PIEZA_POR_ID,
   TEXTURA_POR_ID,
@@ -1662,7 +1663,7 @@ export function Scene3DPocScreen() {
                     onPress={() => elegirTextura(t.id)}
                   >
                     <Image
-                      source={archivoPorTexturaId(t.id)}
+                      source={miniaturaDe(t.miniatura)}
                       style={[styles.miniaturaTextura, actualId === t.id && styles.miniaturaTexturaSeleccionada]}
                     />
                     <Text style={styles.nombreTextura}>{t.nombre}</Text>

@@ -143,6 +143,17 @@ const ARCHIVO_TEXTURA: Record<string, number> = {
   'animales.jpg': require('../../../assets/3d/texturas-manga/animales.jpg'),
   'tienda/perros_acuarela.jpg': require('../../../assets/3d/texturas-manga/tienda/perros_acuarela.jpg'),
   'tienda/mar_azul.jpg': require('../../../assets/3d/texturas-manga/tienda/mar_azul.jpg'),
+  'tienda/mar_claro.jpg': require('../../../assets/3d/texturas-manga/tienda/mar_claro.jpg'),
+  'tienda/gatos_acuarela.jpg': require('../../../assets/3d/texturas-manga/tienda/gatos_acuarela.jpg'),
+  'tienda/gatos_planos.jpg': require('../../../assets/3d/texturas-manga/tienda/gatos_planos.jpg'),
+  'tienda/bosque_verde.jpg': require('../../../assets/3d/texturas-manga/tienda/bosque_verde.jpg'),
+  'tienda/bosque_claro.jpg': require('../../../assets/3d/texturas-manga/tienda/bosque_claro.jpg'),
+  'tienda/campamento.jpg': require('../../../assets/3d/texturas-manga/tienda/campamento.jpg'),
+  'tienda/safari.jpg': require('../../../assets/3d/texturas-manga/tienda/safari.jpg'),
+  'tienda/selva.jpg': require('../../../assets/3d/texturas-manga/tienda/selva.jpg'),
+  'tienda/desierto.jpg': require('../../../assets/3d/texturas-manga/tienda/desierto.jpg'),
+  'tienda/nubes.jpg': require('../../../assets/3d/texturas-manga/tienda/nubes.jpg'),
+  'tienda/estrellas.jpg': require('../../../assets/3d/texturas-manga/tienda/estrellas.jpg'),
 };
 // Solo las texturas en_app:true tienen archivo copiado/registrado arriba.
 export const ARCHIVO_POR_TEXTURA_ID: Record<string, number> = Object.fromEntries(

@@ -22,7 +22,7 @@
   "Al tocar un nodo sin accion, subir por los padres hasta encontrar una.",
   "Mueble y Alfombra son decorativos (sin accion).",
   "Las acciones 'deposiciones' e 'historial' pueden no existir aún en la app: comprobar y añadir el tipo de evento si falta.",
-  "Mueble_Lateral es la cara del Mueble pegada a la Correa, separada en su propio nodo con accion 'paseo' para que tocar ese lateral o la correa abra lo mismo. El resto del Mueble sigue sin accion.",
+  "La correa ahora cuelga de una percha en la pared lateral (ver objeto 'percha' y personalizacion.correas): accion 'paseo' vive solo en Correa/Hit_Correa. Mueble_Lateral ya no tiene accion (sigue siendo la cara del Mueble pegada a la pared, separada en su propio nodo solo para poder recolorearla junto a Mueble).",
   "Cuadro es el cartel colgado; su accion es 'nombre'. El nombre de la mascota se PINTA UNA VEZ como textura en el material Cuadro_panel (cara frontal del panel, UV 0..1) cuando cambia el nombre o el color; no hay overlay ni cálculo por fotograma."
  ],
  "texturas": "JPEG; 1024 px (Cama, Arenero, Mueble, Plato) y 512 px (Botiquin, Cartilla, Correa, Alfombra)",
@@ -141,9 +141,9 @@
    "zona_toque": false,
    "padre": null,
    "posicion_m": [
-    0.583,
-    -0.267,
-    0.16
+    -0.072,
+    -0.605,
+    0.293
    ],
    "medidas_m": [
     0.087,
@@ -221,9 +221,9 @@
    "zona_toque": true,
    "padre": "Correa",
    "posicion_m": [
-    0.583,
-    -0.267,
-    0.16
+    -0.072,
+    -0.605,
+    0.293
    ],
    "medidas_m": [
     0.117,
@@ -232,6 +232,27 @@
    ],
    "triangulos": 12,
    "vertices": 8
+  },
+  {
+   "nodo": "percha",
+   "accion": null,
+   "interactivo": false,
+   "zona_toque": false,
+   "padre": null,
+   "posicion_m": [
+    -0.125,
+    0.728,
+    0.628
+   ],
+   "medidas_m": [
+    0.199,
+    0.084,
+    0.048
+   ],
+   "triangulos": 3760,
+   "vertices": 6400,
+   "editable": "color",
+   "tinte": "multiplicativo"
   },
   {
    "nodo": "Hit_Bascula",
@@ -339,8 +360,8 @@
   },
   {
    "nodo": "Mueble_Lateral",
-   "accion": "paseo",
-   "interactivo": true,
+   "accion": null,
+   "interactivo": false,
    "zona_toque": false,
    "padre": null,
    "posicion_m": [
@@ -701,7 +722,8 @@
     "Arenero",
     "Correa",
     "Cartilla",
-    "bascula"
+    "bascula",
+    "percha"
    ],
    "nodos_planos": {
     "Cuadro": [
@@ -729,6 +751,14 @@
    ],
    "radio_max_m": 0.1,
    "idea": "Cada slot (empty en el suelo) aloja un juguete del catálogo; la posición es el centro de su base."
+  },
+  "correas": {
+   "slots": [
+    "Slot_Correa_1",
+    "Slot_Correa_2"
+   ],
+   "altura_m": 0.47,
+   "idea": "Cada slot (empty hijo de 'percha', en el punto donde se engancha la correa) aloja una correa; la correa actual ya está en Slot_Correa_1, sin desplazamiento. PENDIENTE (preparado, sin activar): aún no hay catálogo de correas en la Tienda, así que de momento solo existe la de slot 1. Cuando haya más de una, seguir el mismo patrón que Slot_Juguete_N (leer la posición mundial real de cada slot con TransformManager en vez de fiarse de posicion_m, y desplazar cada correa la diferencia entre Slot_Correa_1 y su slot destino)."
   }
  }
 }

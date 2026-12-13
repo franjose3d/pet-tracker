@@ -83,6 +83,15 @@ const sceneAsset = require('../../../assets/3d/escena-perro-manga.glb');
 // los traten igual, aunque su malla cargue de este archivo aparte.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const basculaAsset = require('../../../assets/3d/bascula.glb');
+// Percha: igual que la báscula, pieza fija (no va en la Tienda, no se
+// recarga al cambiar de mascota). Trae dos empties hijos, Slot_Correa_1/2
+// (ver personalizacion.correas en escena-perro.json): puntos de enganche de
+// correas. De momento solo existe una correa (siempre en Slot_Correa_1, ya
+// colocada en escena-perro-manga.glb, sin tocar), así que aquí NO se activa
+// ningún desplazamiento todavía — se deja preparado para cuando haya más de
+// una correa, con el mismo patrón que Slot_Juguete_N.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const perchaAsset = require('../../../assets/3d/percha.glb');
 const sceneSpec = require('../../../assets/3d/escena-perro.json') as {
   objetos: {
     nodo: string;
@@ -272,9 +281,9 @@ const ASPECTO_ORIGINAL_POR_GRUPO_EFECTIVO: Record<string, string> = (() => {
 // DEFECTO y siguen siendo tintables), aquí se ignora cualquier color
 // guardado o elegido porque todo el color ya está horneado en su textura.
 // A diferencia de Arenero/Botiquin/Correa/Cartilla (multiplicativos que de
-// momento se dejan siempre en blanco arriba, sin tocarlos), la báscula sí
-// debe teñirse de verdad: el encargo pide un tinte multiplicativo real.
-const GRUPOS_MULTIPLICATIVOS_TENIBLES_EN_MANGA = ['bascula'];
+// momento se dejan siempre en blanco arriba, sin tocarlos), la báscula y la
+// percha sí deben teñirse de verdad: el encargo pide un tinte multiplicativo real.
+const GRUPOS_MULTIPLICATIVOS_TENIBLES_EN_MANGA = ['bascula', 'percha'];
 const GRUPOS_FORZADOS_BLANCO_EN_MANGA = Object.keys(NODOS_POR_GRUPO_COLOR).filter(
   (grupo) => !GRUPOS_BLANCOS_EN_MANGA.includes(grupo) && !GRUPOS_MULTIPLICATIVOS_TENIBLES_EN_MANGA.includes(grupo)
 );
@@ -752,6 +761,23 @@ function Scene3DPocContent({
   }, [basculaAssetCargado, scene]);
   const basculaEntity = basculaAssetCargado?.getFirstEntityByName('bascula') ?? null;
 
+  // --- Percha (pieza fija, siempre cargada, sin slot: ver perchaAsset) ---
+  const modelPercha = useModel(perchaAsset, { addToScene: false });
+  const perchaAssetCargado = modelPercha.state === 'loaded' ? modelPercha.asset : null;
+  // Sin Hit_* que excluir aquí (percha no tiene ninguno): se añade todo, los
+  // dos empties Slot_Correa_1/2 incluidos (no renderizan, pero así su
+  // transform ya queda disponible para cuando se active el reparto por
+  // slots). Igual que basculaAsset, perchaAsset es un require() estático
+  // siempre igual: nunca se desmonta/remonta al cambiar de mascota.
+  useEffect(() => {
+    if (perchaAssetCargado == null) return;
+    const asset = perchaAssetCargado;
+    const visibles = asset.getEntities();
+    scene.addEntities(visibles);
+    return () => scene.removeEntities(visibles);
+  }, [perchaAssetCargado, scene]);
+  const perchaEntity = perchaAssetCargado?.getFirstEntityByName('percha') ?? null;
+
   // Mientras un tipo tenga una pieza de catálogo activa (ver
   // PiezaCatalogoActiva más abajo), se quitan de la escena los nodos
   // originales de ese tipo (NODOS_ESCENA_POR_TIPO) para que no se solapen con
@@ -886,11 +912,13 @@ function Scene3DPocContent({
       if (grupo == null) continue;
       resultado[grupo] = [{ entity: entidadPorTipo[tipo] }];
     }
-    // La báscula vive en su propio modelo (basculaAsset), no en modelAsset:
-    // su entity nunca sale del bucle de arriba, hay que añadirla a mano.
+    // La báscula y la percha viven en su propio modelo (basculaAsset/
+    // perchaAsset), no en modelAsset: su entity nunca sale del bucle de
+    // arriba, hay que añadirlas a mano.
     if (basculaEntity != null) resultado['bascula'] = [{ entity: basculaEntity }];
+    if (perchaEntity != null) resultado['percha'] = [{ entity: perchaEntity }];
     return resultado;
-  }, [modelAsset, entidadPorTipo, basculaEntity]);
+  }, [modelAsset, entidadPorTipo, basculaEntity, perchaEntity]);
 
   // Defectos de Restablecer en Colores (ver DEFECTO_LINEAL_POR_MATERIAL_EFECTIVO).
   const defectoPorMaterial = DEFECTO_LINEAL_POR_MATERIAL_EFECTIVO;

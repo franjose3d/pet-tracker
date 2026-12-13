@@ -45,6 +45,8 @@ import {
   miniaturaDe,
   NODOS_ESCENA_POR_TIPO,
   PIEZA_POR_ID,
+  SLOTS_JUGUETE,
+  SlotJuguete,
   TEXTURA_POR_ID,
   DEFECTO_LINEAL_POR_PIEZA,
   idColor,
@@ -53,6 +55,7 @@ import {
 } from '../utils/catalogoTienda';
 import {
   borrarColorMascota,
+  borrarPiezaMascota,
   borrarTexturaMascota,
   comprarItemTienda,
   guardarColorMascota,
@@ -93,6 +96,13 @@ const sceneSpec = require('../../../assets/3d/escena-perro.json') as {
       nodos_multiplicativos: string[];
       nodos_planos: Record<string, string[]>;
     };
+    // 3 slots vacíos (empties, sin malla) donde se colocan los juguetes del
+    // catálogo (ver PiezaJugueteActiva); radio_max_m es el radio horizontal
+    // que cada uno admite antes de que el juguete se salga de su hueco.
+    juguetes: {
+      slots: string[];
+      radio_max_m: number;
+    };
   };
 };
 
@@ -101,6 +111,31 @@ const ACCION_POR_NODO: Record<string, string> = Object.fromEntries(
   sceneSpec.objetos.filter((o) => o.accion).map((o) => [o.nodo, o.accion as string])
 );
 const NODOS_HIT = sceneSpec.objetos.filter((o) => o.zona_toque).map((o) => o.nodo);
+
+// --- Juguetes (3 slots: ver sceneColorStorage/catalogoTienda.grupoJuguete) ---
+// Nombres de los 3 nodos-empty de la escena (Slot_Juguete_1/2/3); sus
+// posiciones reales se leen del motor en runtime (ver desplazamientoSlot en
+// PiezaJugueteActiva), nunca de este JSON: su "posicion_m" usa un orden de
+// ejes distinto al de glTF y sería fácil desincronizarse.
+const NOMBRES_SLOT_JUGUETE = sceneSpec.personalizacion.juguetes.slots;
+const RADIO_MAX_JUGUETE_M = sceneSpec.personalizacion.juguetes.radio_max_m;
+// Cada juguete del catálogo puede medir hasta ~0.5m (ver medidas_m), mucho
+// más que el diámetro del slot (2 * radio_max_m): se encoge automáticamente
+// para que quepa, a menos que el catálogo ya traiga un "escala" explícito
+// (ajuste manual tras comprobarlo en pantalla, ver catalogoTienda.ts).
+// Reconoce un grupo "juguete_1/2/3" (ver catalogoTienda.grupoJuguete) entre
+// las claves de piezasMascota, que para el resto de tipos son su propio
+// nombre de tipo ("cama", "mueble"...) sin sufijo de slot.
+const COINCIDE_GRUPO_JUGUETE = /^juguete_([123])$/;
+
+function escalaJuguete(pieza: (typeof PIEZA_POR_ID)[string]): number {
+  if (pieza.escala != null) return pieza.escala;
+  const medidas = pieza.medidas_m;
+  if (medidas == null) return 1;
+  const huellaHorizontal = Math.max(medidas[0], medidas[2]);
+  if (huellaHorizontal <= 0) return 1;
+  return Math.min(1, (RADIO_MAX_JUGUETE_M * 2) / huellaHorizontal);
+}
 
 // --- Modo "Colores" ---
 // Nodo con editable=="color"/"color_marco" -> grupo de color que lo gobierna.
@@ -543,6 +578,7 @@ function PiezaCatalogoActiva({
   tipo,
   piezaId,
   onEntidadLista,
+  slotJuguete,
 }: {
   tipo: string;
   piezaId: string;
@@ -555,8 +591,14 @@ function PiezaCatalogoActiva({
   // cerraba la app). Por eso aquí se recibe `tipo` como prop aparte, en vez de
   // capturarlo en un cierre nuevo por instancia.
   onEntidadLista: (tipo: string, entity: Entity | null) => void;
+  // Solo para juguetes (tipo === "juguete_1/2/3"): la posición real del slot
+  // destino se lee del motor en runtime (nunca hardcodeada: ver
+  // NOMBRES_SLOT_JUGUETE). `escala` encoge el juguete si no cabe en el radio
+  // del slot (ver escalaJuguete).
+  slotJuguete?: { entidadSlotDestino: Entity; escala: number };
 }) {
   const model = useModel(ARCHIVO_PIEZA[piezaId], { addToScene: true });
+  const { transformManager } = useFilamentContext();
   useEffect(() => {
     if (model.state !== 'loaded') return;
     const entity = model.asset.getFirstEntityByName(piezaId) ?? null;
@@ -567,6 +609,29 @@ function PiezaCatalogoActiva({
     // ya captura la única transición que importa (loading -> loaded).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model.state, piezaId, tipo, onEntidadLista]);
+
+  const entidadPropia = model.state === 'loaded' ? (model.asset.getFirstEntityByName(piezaId) ?? null) : null;
+  useWorkletEffect(() => {
+    'worklet';
+    if (entidadPropia == null || slotJuguete == null) return;
+    const { entidadSlotDestino, escala } = slotJuguete;
+    // TransformManager solo se puede tocar desde el hilo del motor (igual que
+    // RenderableManager/MaterialInstance, ver PanelNombreTextura más abajo).
+    // Se reconstruye el transform ENTERO (en vez de componer
+    // setEntityPosition + setEntityScale con multiplyCurrent) a propósito:
+    // encadenar las dos con multiplyCurrent aplica la escala DESPUÉS de la
+    // traslación ya puesta, así que también encoge la posición hacia el
+    // origen del mundo (el juguete acababa mal colocado/invisible). Orden
+    // correcto: escalar primero alrededor del propio origen del juguete
+    // (como está modelado) y LUEGO trasladarlo al slot: translate(destino)
+    // devuelve T(destino) * matrizActual, así que partiendo de Scale(escala)
+    // el resultado es T(destino) * S(escala).
+    const destino = transformManager.getWorldTransform(entidadSlotDestino).translation;
+    let transform = transformManager.createIdentityMatrix();
+    if (escala !== 1) transform = transform.scaling([escala, escala, escala]);
+    transform = transform.translate(destino);
+    transformManager.setTransform(entidadPropia, transform);
+  });
   return null;
 }
 
@@ -701,7 +766,11 @@ function Scene3DPocContent({
         onSeleccionEspecial(id ?? null, nombre);
         return;
       }
-      const accion = ACCION_POR_NODO[nombre];
+      // Los juguetes no tienen entrada en ACCION_POR_NODO (no son tiñibles ni
+      // tienen un nodo "de serie" en la escena, ver registro de ARCHIVO_PIEZA
+      // más arriba): su nombre de entidad es su propio piezaId, así que se
+      // detectan por tipo de catálogo en vez de por el JSON de la escena.
+      const accion = ACCION_POR_NODO[nombre] ?? (PIEZA_POR_ID[nombre]?.tipo === 'juguete' ? 'juguete' : undefined);
       const ahora = Date.now();
       const esDobleToque =
         ultimoToque.current?.nombre === nombre && ahora - ultimoToque.current.hora < DOBLE_TOQUE_MS;
@@ -808,6 +877,20 @@ function Scene3DPocContent({
         if (entity != null) lista.push({ entity, material });
       }
       if (lista.length > 0) resultado[grupo] = lista;
+    }
+    return resultado;
+  }, [modelAsset]);
+
+  // Entity de cada Slot_Juguete_N (ver NOMBRES_SLOT_JUGUETE); solo se resuelve
+  // el nombre aquí (hilo JS, igual que cuadroEntity/entidadesPorGrupo). Las
+  // posiciones reales se leen del motor dentro de PiezaCatalogoActiva, nunca aquí.
+  const entidadPorSlotJuguete = useMemo(() => {
+    if (modelAsset == null) return {};
+    const resultado: Partial<Record<SlotJuguete, Entity>> = {};
+    for (const slot of SLOTS_JUGUETE) {
+      const nombreNodo = NOMBRES_SLOT_JUGUETE[slot - 1];
+      const entity = nombreNodo != null ? modelAsset.getFirstEntityByName(nombreNodo) : undefined;
+      if (entity != null) resultado[slot] = entity;
     }
     return resultado;
   }, [modelAsset]);
@@ -975,14 +1058,28 @@ function Scene3DPocContent({
       {/* key={tipo:piezaId}: cambiar de pieza (o de tipo) desmonta la
           instancia anterior (libera su asset/buffer) y monta una nueva, en
           vez de reutilizar una con un `source` distinto. */}
-      {Object.entries(piezasMascota).map(([tipo, piezaId]) => (
-        <PiezaCatalogoActiva
-          key={`${tipo}:${piezaId}`}
-          tipo={tipo}
-          piezaId={piezaId}
-          onEntidadLista={asignarEntidadTipo}
-        />
-      ))}
+      {Object.entries(piezasMascota).map(([tipo, piezaId]) => {
+        const slot = COINCIDE_GRUPO_JUGUETE.exec(tipo);
+        const slotJuguete =
+          slot != null
+            ? (() => {
+                const entidadSlotDestino = entidadPorSlotJuguete[Number(slot[1]) as SlotJuguete];
+                const pieza = PIEZA_POR_ID[piezaId];
+                return entidadSlotDestino != null && pieza != null
+                  ? { entidadSlotDestino, escala: escalaJuguete(pieza) }
+                  : undefined;
+              })()
+            : undefined;
+        return (
+          <PiezaCatalogoActiva
+            key={`${tipo}:${piezaId}`}
+            tipo={tipo}
+            piezaId={piezaId}
+            onEntidadLista={asignarEntidadTipo}
+            slotJuguete={slotJuguete}
+          />
+        );
+      })}
     </View>
   );
 }
@@ -1043,6 +1140,9 @@ export function Scene3DPocScreen() {
   const [isSavingDropping, setIsSavingDropping] = useState(false);
   const [isNameEditVisible, setIsNameEditVisible] = useState(false);
   const [isSavingName, setIsSavingName] = useState(false);
+  // Hoja "Cambiar"/"Guardar" al tocar dos veces un juguete ya colocado (ver
+  // accion === 'juguete' en manejarToqueEntidad); grupo es "juguete_1/2/3".
+  const [jugueteSheet, setJugueteSheet] = useState<{ grupo: string; piezaId: string } | null>(null);
 
   // --- Modos "Colores" y "Texturas" (el antiguo "Cambiar" es ahora la Tienda) ---
   const [modo, setModo] = useState<'normal' | 'colores' | 'texturas'>('normal');
@@ -1389,6 +1489,32 @@ export function Scene3DPocScreen() {
     (navigation as any).navigate('Tienda');
   };
 
+  // "Cambiar" en la hoja de un juguete: abre la Tienda ya en Juguetes con
+  // este slot preseleccionado (ver TiendaScreen: route.params.slotDestino).
+  const cambiarJuguete = () => {
+    if (jugueteSheet == null) return;
+    const slot = Number(COINCIDE_GRUPO_JUGUETE.exec(jugueteSheet.grupo)?.[1]) as SlotJuguete;
+    setJugueteSheet(null);
+    salirModoEdicion();
+    (navigation as any).navigate('Tienda', { categoriaInicial: 'juguete', slotDestino: slot });
+  };
+
+  // "Guardar" en la hoja de un juguete: vacía el slot (el juguete sigue
+  // comprado, solo deja de estar colocado; no se reembolsa ni se pierde, ver
+  // encargo de los 3 slots).
+  const vaciarSlotJuguete = async () => {
+    if (activePet == null || jugueteSheet == null) return;
+    try {
+      const actualizado = await borrarPiezaMascota(activePet.id, jugueteSheet.grupo);
+      repartirPersonalizacion(actualizado);
+    } catch (error) {
+      console.error('Error al vaciar el slot del juguete:', error);
+      Alert.alert('No se pudo guardar', 'Ocurrió un problema al vaciar el slot.');
+    } finally {
+      setJugueteSheet(null);
+    }
+  };
+
   // Mismo caso de uso que ProfileScreen.handleSaveDropping; aquí no hay listas
   // propias que refrescar (historial/gráficas), así que solo se guarda y se avisa.
   const handleSaveDropping = async (values: DroppingFormValues) => {
@@ -1459,6 +1585,13 @@ export function Scene3DPocScreen() {
     }
     if (accion === 'nombre') {
       setIsNameEditVisible(true);
+      return;
+    }
+    if (accion === 'juguete') {
+      // `nombre` es el piezaId (ver detección en manejarToqueEntidad): busca
+      // en qué slot ("juguete_1/2/3") está puesto de verdad ahora mismo.
+      const grupo = Object.entries(piezasMascota).find(([, id]) => id === nombre)?.[0];
+      if (grupo != null) setJugueteSheet({ grupo, piezaId: nombre });
       return;
     }
     const navegar = accion ? NAVEGACION_POR_ACCION[accion] : undefined;
@@ -1673,6 +1806,24 @@ export function Scene3DPocScreen() {
             </View>
           );
         })()}
+      {jugueteSheet != null && (
+        <View style={styles.panelInferior}>
+          <View style={styles.panelCabecera}>
+            <Text style={styles.panelTitulo}>{PIEZA_POR_ID[jugueteSheet.piezaId]?.nombre ?? 'Juguete'}</Text>
+            <TouchableOpacity onPress={() => setJugueteSheet(null)}>
+              <Ionicons name="close" size={22} color="#333" />
+            </TouchableOpacity>
+          </View>
+          <View style={styles.barraPruebaBotones}>
+            <TouchableOpacity style={styles.botonDeshacer} onPress={vaciarSlotJuguete}>
+              <Text style={styles.botonDeshacerTexto}>Guardar</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.botonConfirmar} onPress={cambiarJuguete}>
+              <Text style={styles.botonConfirmarTexto}>Cambiar</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
       <DroppingFormModal
         visible={isDroppingVisible}
         isSubmitting={isSavingDropping}

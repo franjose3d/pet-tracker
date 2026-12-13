@@ -19,9 +19,27 @@ export const catalogoPiezas = require('../../../assets/3d/catalogo/catalogo-piez
     miniatura: string;
     especie?: 'perro' | 'gato';
     en_escena?: boolean;
+    // [ancho, alto, profundo] en metros (glTF, eje Y arriba). Usado para
+    // calcular automáticamente cuánto encoger un juguete que no quepa en el
+    // radio de su slot (ver ESCALA_POR_PIEZA en Scene3DPocScreen).
+    medidas_m?: [number, number, number];
+    // Override manual del factor de escala (anula el cálculo automático):
+    // para cuando, tras comprobarlo en pantalla, un juguete necesita un
+    // ajuste fino que la fórmula genérica no acierta.
+    escala?: number;
   }[];
   categorias: string[];
 };
+
+// Juguetes: 3 slots por mascota (Slot_Juguete_1/2/3 en la escena), cada uno
+// guardado como un "grupo" más de PersonalizacionGrupo (ver sceneColorStorage),
+// igual que "cama"/"mueble"/etc. pero con sufijo de slot. No confundir con el
+// "tipo" real del catálogo (siempre "juguete" para los tres).
+export type SlotJuguete = 1 | 2 | 3;
+export const SLOTS_JUGUETE: readonly SlotJuguete[] = [1, 2, 3];
+export function grupoJuguete(slot: SlotJuguete): string {
+  return `juguete_${slot}`;
+}
 
 // Metro necesita un require() estático por archivo .glb; no se puede construir
 // la ruta dinámicamente a partir del JSON. Las piezas con glb:null (las que ya

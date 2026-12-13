@@ -11,10 +11,11 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useActivePet } from '../context/ActivePetContext';
+import { RootStackParamList } from '../navigation/RootStackParamList';
 import {
   catalogoColores,
   catalogoFondos,
@@ -22,6 +23,7 @@ import {
   catalogoTexturas,
   ESPECIE_POR_PET_SPECIES,
   FONDO_DEFECTO,
+  grupoJuguete,
   idColor,
   idFondo,
   idPieza,
@@ -29,8 +31,11 @@ import {
   miniaturaDe,
   miniaturaFondoDe,
   PruebaTienda,
+  SLOTS_JUGUETE,
+  SlotJuguete,
 } from '../utils/catalogoTienda';
 import {
+  borrarPiezaMascota,
   comprarItemTienda,
   EstadoTienda,
   guardarFondoMascota,
@@ -136,6 +141,17 @@ function piezaActivaPorTipo(tipo: string, grupos: Record<string, Personalizacion
 function texturaActivaPorGrupo(grupo: string, grupos: Record<string, PersonalizacionGrupo>): string | undefined {
   return grupos[grupo]?.texturaId ?? catalogoTexturas.grupos[grupo]?.textura_defecto;
 }
+// Un juguete (a diferencia del resto de piezas) puede estar en cualquiera de
+// 3 slots independientes (ver SlotJuguete/grupoJuguete): esto busca en cuál,
+// si en alguno, está puesto un id de juguete concreto ahora mismo.
+function slotDelJuguete(piezaId: string, grupos: Record<string, PersonalizacionGrupo>): SlotJuguete | undefined {
+  return SLOTS_JUGUETE.find((slot) => grupos[grupoJuguete(slot)]?.piezaId === piezaId);
+}
+// Primer slot libre (sin piezaId), o 1 si los tres están ocupados (se deja
+// que el usuario elija otro desde el selector, nunca se bloquea).
+function primerSlotLibre(grupos: Record<string, PersonalizacionGrupo>): SlotJuguete {
+  return SLOTS_JUGUETE.find((slot) => grupos[grupoJuguete(slot)]?.piezaId == null) ?? 1;
+}
 
 /**
  * Pantalla de la Tienda (apilada por encima de "Tabs"): la escena 3D de POC
@@ -150,6 +166,12 @@ function texturaActivaPorGrupo(grupo: string, grupos: Record<string, Personaliza
  */
 export function TiendaScreen() {
   const navigation = useNavigation();
+  // categoriaInicial/slotDestino: los manda Scene3DPocScreen al pulsar
+  // "Cambiar" en la hoja de un juguete (ver 3 slots de juguete). "as never"
+  // porque esta pantalla puede abrirse de formas que no comparten un
+  // RootParamList global tipado (igual que el resto de navegación cruzada de
+  // este proyecto, ver Scene3DPocScreen).
+  const route = useRoute<RouteProp<RootStackParamList, 'Tienda'>>();
   const insets = useSafeAreaInsets();
   const { activePet } = useActivePet();
   const [grupos, setGrupos] = useState<Record<string, PersonalizacionGrupo>>({});
@@ -157,10 +179,33 @@ export function TiendaScreen() {
   const [fondoActivo, setFondoActivo] = useState<string>(FONDO_DEFECTO);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
-  const [categoriaActiva, setCategoriaActiva] = useState<string | null>(null);
+  const [categoriaActiva, setCategoriaActiva] = useState<string | null>(route.params?.categoriaInicial ?? null);
   const [itemSeleccionado, setItemSeleccionado] = useState<ItemTienda | null>(null);
+  // Slot elegido en la hoja de un juguete (ver filaSlots más abajo); se
+  // recalcula cada vez que se abre un juguete concreto (abrirItem).
+  const [slotElegido, setSlotElegido] = useState<SlotJuguete>(1);
 
   const especieMascota = activePet?.species != null ? ESPECIE_POR_PET_SPECIES[activePet.species] : undefined;
+
+  // Al abrir un juguete, el slot por defecto es: donde ya esté puesto, o si
+  // no el que mandó "Cambiar" desde la escena (route.params.slotDestino), o
+  // si no el primero libre.
+  function abrirItem(item: ItemTienda) {
+    if (item.tipoAplicacion === 'pieza' && item.grupo === 'juguete') {
+      setSlotElegido(slotDelJuguete(item.valor, grupos) ?? route.params?.slotDestino ?? primerSlotLibre(grupos));
+    }
+    setItemSeleccionado(item);
+  }
+
+  // Si el mismo juguete ya estaba en OTRO slot, lo mueve (lo quita de allí)
+  // en vez de dejarlo duplicado en dos sitios a la vez.
+  async function moverJugueteFuera(petId: string, piezaId: string, slotDestino: SlotJuguete) {
+    for (const slot of SLOTS_JUGUETE) {
+      if (slot !== slotDestino && grupos[grupoJuguete(slot)]?.piezaId === piezaId) {
+        await borrarPiezaMascota(petId, grupoJuguete(slot));
+      }
+    }
+  }
 
   // Se recarga cada vez que se entra en la Tienda (comprados/equipado pueden
   // haber cambiado desde la última vez, y por una compra/equipamiento hecho
@@ -201,10 +246,19 @@ export function TiendaScreen() {
   const categoriaInfo = categoriasConItems.find((c) => c.key === categoriaActiva) ?? null;
   const itemsCategoria = categoriaInfo?.items ?? [];
 
+  // Un juguete no tiene un único grupo fijo como el resto de piezas (puede
+  // ir en cualquiera de 3 slots): esto resuelve a cuál de verdad, según el
+  // slot elegido en la hoja (ver filaSlots).
+  function grupoDestino(item: ItemTienda): string {
+    return item.tipoAplicacion === 'pieza' && item.grupo === 'juguete' ? grupoJuguete(slotElegido) : item.grupo;
+  }
+
   function estadoItem(item: ItemTienda): 'equipado' | 'tuyo' | 'precio' {
     const equipado =
       item.tipoAplicacion === 'pieza'
-        ? piezaActivaPorTipo(item.grupo, grupos) === item.valor
+        ? item.grupo === 'juguete'
+          ? slotDelJuguete(item.valor, grupos) != null
+          : piezaActivaPorTipo(item.grupo, grupos) === item.valor
         : item.tipoAplicacion === 'textura'
           ? texturaActivaPorGrupo(item.grupo, grupos) === item.valor
           : item.tipoAplicacion === 'fondo'
@@ -223,10 +277,14 @@ export function TiendaScreen() {
         await guardarFondoMascota(activePet.id, item.valor);
         setFondoActivo(item.valor);
       } else {
+        const grupo = grupoDestino(item);
+        if (item.tipoAplicacion === 'pieza' && item.grupo === 'juguete') {
+          await moverJugueteFuera(activePet.id, item.valor, slotElegido);
+        }
         const actualizado =
           item.tipoAplicacion === 'pieza'
-            ? await guardarPiezaMascota(activePet.id, item.grupo, item.valor)
-            : await guardarTexturaMascota(activePet.id, item.grupo, item.valor);
+            ? await guardarPiezaMascota(activePet.id, grupo, item.valor)
+            : await guardarTexturaMascota(activePet.id, grupo, item.valor);
         setGrupos(actualizado);
       }
       setItemSeleccionado(null);
@@ -245,10 +303,14 @@ export function TiendaScreen() {
       const estado = await comprarItemTienda(activePet.id, item.id, item.precioPuntos);
       setEstadoTienda(estado);
       if (item.tipoAplicacion === 'pieza' || item.tipoAplicacion === 'textura') {
+        const grupo = grupoDestino(item);
+        if (item.tipoAplicacion === 'pieza' && item.grupo === 'juguete') {
+          await moverJugueteFuera(activePet.id, item.valor, slotElegido);
+        }
         const actualizado =
           item.tipoAplicacion === 'pieza'
-            ? await guardarPiezaMascota(activePet.id, item.grupo, item.valor)
-            : await guardarTexturaMascota(activePet.id, item.grupo, item.valor);
+            ? await guardarPiezaMascota(activePet.id, grupo, item.valor)
+            : await guardarTexturaMascota(activePet.id, grupo, item.valor);
         setGrupos(actualizado);
       } else if (item.tipoAplicacion === 'fondo') {
         await guardarFondoMascota(activePet.id, item.valor);
@@ -268,7 +330,12 @@ export function TiendaScreen() {
       itemId: item.id,
       precioPuntos: item.precioPuntos,
       tipoAplicacion: item.tipoAplicacion,
-      grupo: item.grupo,
+      // Para un juguete: ver grupoDestino. Si el mismo juguete sigue
+      // realmente puesto en otro slot mientras se prueba en este, se vería
+      // en los dos a la vez hasta Confirmar/Deshacer; caso raro (probar un
+      // juguete que ya tienes puesto, apuntando a OTRO slot) y no destructivo
+      // (nada se guarda hasta Confirmar), así que se deja así a propósito.
+      grupo: grupoDestino(item),
       valor: item.valor,
     };
     setItemSeleccionado(null);
@@ -356,7 +423,7 @@ export function TiendaScreen() {
               // categorías (piezas/texturas/colores), que son cuadradas.
               const estiloMiniatura = item.tipoAplicacion === 'fondo' ? styles.miniaturaFondo : styles.miniatura;
               return (
-                <TouchableOpacity style={styles.tarjeta} onPress={() => setItemSeleccionado(item)}>
+                <TouchableOpacity style={styles.tarjeta} onPress={() => abrirItem(item)}>
                   {item.miniatura != null ? (
                     <Image source={item.miniatura} style={estiloMiniatura} resizeMode="cover" />
                   ) : (
@@ -399,41 +466,109 @@ export function TiendaScreen() {
                 />
               )}
               <Text style={styles.nombreHoja}>{itemSeleccionado.nombre}</Text>
-              {(() => {
-                const estado = estadoItem(itemSeleccionado);
-                return (
-                  <Text style={styles.precioHoja}>
-                    {estado === 'equipado' ? 'Ya está equipado' : estado === 'tuyo' ? 'Ya es tuyo' : `${itemSeleccionado.precioPuntos} puntos`}
-                  </Text>
-                );
-              })()}
-              <View style={styles.botonesHoja}>
-                {estadoItem(itemSeleccionado) !== 'equipado' &&
-                  (estadoItem(itemSeleccionado) === 'tuyo' ? (
-                    itemSeleccionado.tipoAplicacion !== 'color' && (
-                      <TouchableOpacity
-                        style={styles.botonPrimario}
-                        disabled={guardando}
-                        onPress={() => equipar(itemSeleccionado)}
-                      >
-                        <Text style={styles.botonPrimarioTexto}>Equipar</Text>
+              {itemSeleccionado.tipoAplicacion === 'pieza' && itemSeleccionado.grupo === 'juguete' ? (
+                (() => {
+                  // Los juguetes no se "equipan y listo" como el resto de
+                  // piezas: pueden moverse de slot en cualquier momento, así
+                  // que aquí nunca se ocultan los botones por estar ya puesto.
+                  const estado = estadoItem(itemSeleccionado);
+                  const slotActual = slotDelJuguete(itemSeleccionado.valor, grupos);
+                  return (
+                    <>
+                      <Text style={styles.precioHoja}>
+                        {slotActual != null
+                          ? `Puesto en el slot ${slotActual}`
+                          : estado === 'tuyo'
+                            ? 'Ya es tuyo'
+                            : `${itemSeleccionado.precioPuntos} puntos`}
+                      </Text>
+                      <View style={styles.filaSlots}>
+                        {SLOTS_JUGUETE.map((slot) => {
+                          const idOcupante = grupos[grupoJuguete(slot)]?.piezaId;
+                          const nombreOcupante =
+                            idOcupante != null && idOcupante !== itemSeleccionado.valor
+                              ? catalogoPiezas.piezas.find((p) => p.id === idOcupante)?.nombre
+                              : undefined;
+                          return (
+                            <TouchableOpacity
+                              key={slot}
+                              style={[styles.botonSlot, slotElegido === slot && styles.botonSlotElegido]}
+                              onPress={() => setSlotElegido(slot)}
+                            >
+                              <Text
+                                style={[styles.botonSlotTexto, slotElegido === slot && styles.botonSlotTextoElegido]}
+                              >
+                                Slot {slot}
+                              </Text>
+                              {nombreOcupante != null && (
+                                <Text style={styles.botonSlotOcupante} numberOfLines={1}>
+                                  {nombreOcupante}
+                                </Text>
+                              )}
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                      <View style={styles.botonesHoja}>
+                        <TouchableOpacity
+                          style={styles.botonPrimario}
+                          disabled={guardando}
+                          onPress={() => (estado === 'precio' ? comprar(itemSeleccionado) : equipar(itemSeleccionado))}
+                        >
+                          <Text style={styles.botonPrimarioTexto}>
+                            {estado === 'precio' ? 'Comprar' : `Poner en el slot ${slotElegido}`}
+                          </Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={styles.botonSecundario} onPress={() => probar(itemSeleccionado)}>
+                          <Text style={styles.botonSecundarioTexto}>Probar</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </>
+                  );
+                })()
+              ) : (
+                <>
+                  {(() => {
+                    const estado = estadoItem(itemSeleccionado);
+                    return (
+                      <Text style={styles.precioHoja}>
+                        {estado === 'equipado'
+                          ? 'Ya está equipado'
+                          : estado === 'tuyo'
+                            ? 'Ya es tuyo'
+                            : `${itemSeleccionado.precioPuntos} puntos`}
+                      </Text>
+                    );
+                  })()}
+                  <View style={styles.botonesHoja}>
+                    {estadoItem(itemSeleccionado) !== 'equipado' &&
+                      (estadoItem(itemSeleccionado) === 'tuyo' ? (
+                        itemSeleccionado.tipoAplicacion !== 'color' && (
+                          <TouchableOpacity
+                            style={styles.botonPrimario}
+                            disabled={guardando}
+                            onPress={() => equipar(itemSeleccionado)}
+                          >
+                            <Text style={styles.botonPrimarioTexto}>Equipar</Text>
+                          </TouchableOpacity>
+                        )
+                      ) : (
+                        <TouchableOpacity
+                          style={styles.botonPrimario}
+                          disabled={guardando}
+                          onPress={() => comprar(itemSeleccionado)}
+                        >
+                          <Text style={styles.botonPrimarioTexto}>Comprar</Text>
+                        </TouchableOpacity>
+                      ))}
+                    {itemSeleccionado.tipoAplicacion !== 'color' && estadoItem(itemSeleccionado) !== 'equipado' && (
+                      <TouchableOpacity style={styles.botonSecundario} onPress={() => probar(itemSeleccionado)}>
+                        <Text style={styles.botonSecundarioTexto}>Probar</Text>
                       </TouchableOpacity>
-                    )
-                  ) : (
-                    <TouchableOpacity
-                      style={styles.botonPrimario}
-                      disabled={guardando}
-                      onPress={() => comprar(itemSeleccionado)}
-                    >
-                      <Text style={styles.botonPrimarioTexto}>Comprar</Text>
-                    </TouchableOpacity>
-                  ))}
-                {itemSeleccionado.tipoAplicacion !== 'color' && estadoItem(itemSeleccionado) !== 'equipado' && (
-                  <TouchableOpacity style={styles.botonSecundario} onPress={() => probar(itemSeleccionado)}>
-                    <Text style={styles.botonSecundarioTexto}>Probar</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
+                    )}
+                  </View>
+                </>
+              )}
             </TouchableOpacity>
           )}
         </TouchableOpacity>
@@ -508,6 +643,20 @@ const styles = StyleSheet.create({
   nombreHoja: { fontSize: 18, fontWeight: 'bold', color: '#333' },
   precioHoja: { fontSize: 14, color: '#666' },
   botonesHoja: { flexDirection: 'row', gap: 12, marginTop: 8 },
+  filaSlots: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  botonSlot: {
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    alignItems: 'center',
+    minWidth: 80,
+  },
+  botonSlotElegido: { borderColor: '#5E6A3B', backgroundColor: '#EEF1E4' },
+  botonSlotTexto: { fontSize: 13, fontWeight: '600', color: '#333' },
+  botonSlotTextoElegido: { color: '#5E6A3B' },
+  botonSlotOcupante: { fontSize: 11, color: '#999', maxWidth: 76 },
   botonPrimario: { backgroundColor: '#5E6A3B', paddingVertical: 10, paddingHorizontal: 20, borderRadius: 10 },
   botonPrimarioTexto: { color: '#fff', fontWeight: '700' },
   botonSecundario: { backgroundColor: '#f0f0f0', paddingVertical: 10, paddingHorizontal: 20, borderRadius: 10 },

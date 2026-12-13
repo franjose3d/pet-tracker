@@ -63,9 +63,31 @@ function sinClave<K extends keyof PersonalizacionGrupo>(
   return Object.keys(resto).length > 0 ? resto : undefined;
 }
 
+// Migración única: antes de los 3 slots de juguete (ver SlotJuguete en
+// catalogoTienda), el juguete equipado vivía en un único grupo "juguete". Si
+// se encuentra esa forma antigua y el slot 1 todavía está libre, se traslada
+// ahí (se guarda ya migrado) en vez de perderlo; si el slot 1 ya tiene algo
+// (no debería poder pasar, pero por si acaso), se descarta la entrada vieja
+// en vez de pisar lo que ya hay.
+async function migrarJugueteUnicoASlots(
+  petId: string,
+  todo: MapaPorMascota,
+  grupos: Record<string, PersonalizacionGrupo>
+): Promise<Record<string, PersonalizacionGrupo>> {
+  const antiguo = grupos['juguete'];
+  if (antiguo?.piezaId == null) return grupos;
+  const { juguete: _antiguo, ...resto } = grupos;
+  const nuevo = grupos['juguete_1']?.piezaId == null ? { ...resto, juguete_1: antiguo } : resto;
+  todo[petId] = nuevo;
+  await escribirTodo(todo);
+  return nuevo;
+}
+
 export async function obtenerPersonalizacionMascota(petId: string): Promise<Record<string, PersonalizacionGrupo>> {
   const todo = await leerTodo();
-  return todo[petId] ?? {};
+  const grupos = todo[petId] ?? {};
+  if (grupos['juguete'] == null) return grupos;
+  return migrarJugueteUnicoASlots(petId, todo, grupos);
 }
 
 /** Guarda (o sobrescribe) el color de un grupo, sin tocar su textura, y devuelve el mapa completo de esa mascota. */

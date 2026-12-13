@@ -9,5 +9,8 @@ import { PetEventType } from '../../domain/entities/PetEvent';
 export type RootStackParamList = {
   Tabs: undefined;
   PetEvent: { type: PetEventType };
-  Tienda: undefined;
+  // categoriaInicial/slotDestino: los manda Scene3DPocScreen al pulsar
+  // "Cambiar" en la hoja de un juguete (ver juguetes de 3 slots), para abrir
+  // la Tienda directamente en Juguetes con ese slot ya preseleccionado.
+  Tienda: { categoriaInicial?: string; slotDestino?: 1 | 2 | 3 } | undefined;
 };

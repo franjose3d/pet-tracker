@@ -28,6 +28,12 @@ export interface PersonalizacionGrupo {
   // textura (p.ej. "cama" en minúscula, igual que el campo "cambiable" de la
   // escena), así que nunca pisa las entradas de color de "Cama".
   piezaId?: string;
+  // Ángulo de giro (grados, múltiplos de 45, alrededor del eje Y) del
+  // juguete colocado en un slot "juguete_1/2/3" (ver guardarRotacionJuguete);
+  // sin entrada (dato antiguo, anterior a esta función) equivale a 0. Solo
+  // tiene sentido junto a piezaId; se reinicia a 0 al cambiar de pieza (ver
+  // guardarPiezaMascota) y se borra junto con ella (ver borrarPiezaMascota).
+  rotY?: number;
 }
 
 type MapaPorMascota = Record<string, Record<string, PersonalizacionGrupo>>;
@@ -145,7 +151,12 @@ export async function borrarTexturaMascota(
   return grupos;
 }
 
-/** Guarda (o sobrescribe) la pieza elegida de un slot "cambiar" (p.ej. "cama"), y devuelve el mapa completo de esa mascota. */
+/**
+ * Guarda (o sobrescribe) la pieza elegida de un slot "cambiar" (p.ej. "cama"),
+ * y devuelve el mapa completo de esa mascota. Reinicia rotY a 0: un ángulo
+ * dejado por la pieza anterior de ese slot no debe "heredarse" (solo importa
+ * para los slots de juguete, pero no está de más en los demás).
+ */
 export async function guardarPiezaMascota(
   petId: string,
   grupo: string,
@@ -153,22 +164,41 @@ export async function guardarPiezaMascota(
 ): Promise<Record<string, PersonalizacionGrupo>> {
   const todo = await leerTodo();
   const grupos = { ...(todo[petId] ?? {}) };
-  grupos[grupo] = { ...grupos[grupo], piezaId };
+  grupos[grupo] = { ...grupos[grupo], piezaId, rotY: 0 };
   todo[petId] = grupos;
   await escribirTodo(todo);
   return grupos;
 }
 
-/** Quita la pieza elegida de un slot "cambiar" (vuelve a la pieza original de la escena). */
+/** Quita la pieza elegida de un slot "cambiar" (vuelve a la pieza original de la escena), junto con su ángulo de giro si tenía uno. */
 export async function borrarPiezaMascota(
   petId: string,
   grupo: string
 ): Promise<Record<string, PersonalizacionGrupo>> {
   const todo = await leerTodo();
   const grupos = { ...(todo[petId] ?? {}) };
-  const restante = sinClave(grupos[grupo], 'piezaId');
+  const restante = sinClave(sinClave(grupos[grupo], 'piezaId'), 'rotY');
   if (restante == null) delete grupos[grupo];
   else grupos[grupo] = restante;
+  todo[petId] = grupos;
+  await escribirTodo(todo);
+  return grupos;
+}
+
+/**
+ * Guarda (o sobrescribe) el ángulo de giro (grados, múltiplos de 45,
+ * alrededor del eje Y) de un juguete YA colocado en un slot; no toca su
+ * piezaId. Pensado para guardarse en cada pulsación de ⟲/⟳ (ver "Girar" en
+ * la hoja del juguete), no solo al cerrarla.
+ */
+export async function guardarRotacionJuguete(
+  petId: string,
+  grupo: string,
+  rotY: number
+): Promise<Record<string, PersonalizacionGrupo>> {
+  const todo = await leerTodo();
+  const grupos = { ...(todo[petId] ?? {}) };
+  grupos[grupo] = { ...grupos[grupo], rotY };
   todo[petId] = grupos;
   await escribirTodo(todo);
   return grupos;

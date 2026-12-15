@@ -62,6 +62,7 @@ import {
   guardarColorMascota,
   guardarFondoMascota,
   guardarPiezaMascota,
+  guardarRotacionJuguete,
   guardarTexturaMascota,
   obtenerEstadoTienda,
   obtenerFondoMascota,
@@ -647,8 +648,9 @@ function PiezaCatalogoActiva({
   // Solo para juguetes (tipo === "juguete_1/2/3"): la posición real del slot
   // destino se lee del motor en runtime (nunca hardcodeada: ver
   // NOMBRES_SLOT_JUGUETE). `escala` encoge el juguete si no cabe en el radio
-  // del slot (ver escalaJuguete).
-  slotJuguete?: { entidadSlotDestino: Entity; escala: number };
+  // del slot (ver escalaJuguete). `rotY` es el ángulo guardado (grados,
+  // múltiplos de 45) alrededor del eje Y (ver "Girar" en la hoja del juguete).
+  slotJuguete?: { entidadSlotDestino: Entity; escala: number; rotY: number };
 }) {
   const model = useModel(ARCHIVO_PIEZA[piezaId], { addToScene: true });
   const { transformManager } = useFilamentContext();
@@ -667,21 +669,26 @@ function PiezaCatalogoActiva({
   useWorkletEffect(() => {
     'worklet';
     if (entidadPropia == null || slotJuguete == null) return;
-    const { entidadSlotDestino, escala } = slotJuguete;
+    const { entidadSlotDestino, escala, rotY } = slotJuguete;
     // TransformManager solo se puede tocar desde el hilo del motor (igual que
     // RenderableManager/MaterialInstance, ver PanelNombreTextura más abajo).
     // Se reconstruye el transform ENTERO (en vez de componer
     // setEntityPosition + setEntityScale con multiplyCurrent) a propósito:
     // encadenar las dos con multiplyCurrent aplica la escala DESPUÉS de la
     // traslación ya puesta, así que también encoge la posición hacia el
-    // origen del mundo (el juguete acababa mal colocado/invisible). Orden
-    // correcto: escalar primero alrededor del propio origen del juguete
-    // (como está modelado) y LUEGO trasladarlo al slot: translate(destino)
-    // devuelve T(destino) * matrizActual, así que partiendo de Scale(escala)
-    // el resultado es T(destino) * S(escala).
+    // origen del mundo (el juguete acababa mal colocado/invisible); además,
+    // el nodo raíz del glb ya trae una traslación horneada (la del
+    // Slot_Juguete_1) que hay que anular, no acumular. Orden correcto:
+    // escalar y girar primero alrededor del propio origen del juguete (como
+    // está modelado) y LUEGO trasladarlo al slot: cada llamada devuelve
+    // X(args) * matrizActual, así que partiendo de Identidad, Scale(escala),
+    // Rotate(rotY) y Translate(destino) dan T(destino) * R(rotY) * S(escala)
+    // — se escala y gira sobre el propio centro, y solo entonces se mueve al
+    // slot, sin desplazarse al girar.
     const destino = transformManager.getWorldTransform(entidadSlotDestino).translation;
     let transform = transformManager.createIdentityMatrix();
     if (escala !== 1) transform = transform.scaling([escala, escala, escala]);
+    if (rotY !== 0) transform = transform.rotate((rotY * Math.PI) / 180, [0, 1, 0]);
     transform = transform.translate(destino);
     transformManager.setTransform(entidadPropia, transform);
   });
@@ -717,6 +724,7 @@ function Scene3DPocContent({
   coloresMascota,
   texturasMascota,
   piezasMascota,
+  rotacionesMascota,
   petId,
 }: {
   onAccion: (nombre: string, accion: string | undefined, confirmado: boolean) => void;
@@ -734,6 +742,10 @@ function Scene3DPocContent({
   // tipo de pieza (cama, mueble...) -> id_pieza elegido para sustituirla; solo
   // tiene entrada para los tipos con una pieza DISTINTA de la original activa.
   piezasMascota: Record<string, string>;
+  // Solo para grupos "juguete_1/2/3": ángulo guardado (grados, múltiplos de
+  // 45) de la pieza en ese slot; sin entrada equivale a 0 (ver
+  // PiezaCatalogoActiva/slotJuguete).
+  rotacionesMascota: Record<string, number>;
   // Cambia (junto con nombreMascota/colorNombre/etc., todos ya por mascota)
   // para reiniciar el encuadre (yaw/pitchOffset) al cambiar de mascota.
   petId: string;
@@ -1234,7 +1246,7 @@ function Scene3DPocContent({
                 const entidadSlotDestino = entidadPorSlotJuguete[Number(slot[1]) as SlotJuguete];
                 const pieza = PIEZA_POR_ID[piezaId];
                 return entidadSlotDestino != null && pieza != null
-                  ? { entidadSlotDestino, escala: escalaJuguete(pieza) }
+                  ? { entidadSlotDestino, escala: escalaJuguete(pieza), rotY: rotacionesMascota[tipo] ?? 0 }
                   : undefined;
               })()
             : undefined;
@@ -1336,6 +1348,10 @@ export function Scene3DPocScreen() {
   // tipo (cama, mueble...) -> id_pieza elegido, solo cuando es distinto de la
   // pieza original de la escena.
   const [piezasMascota, setPiezasMascota] = useState<Record<string, string>>({});
+  // Solo para "juguete_1/2/3": ángulo de giro guardado (ver "Girar" en la
+  // hoja del juguete / guardarRotacionJuguete); solo tiene entrada junto a
+  // una entrada en piezasMascota (se reparten juntas, ver repartirPersonalizacion).
+  const [rotacionesMascota, setRotacionesMascota] = useState<Record<string, number>>({});
   // Fondo de la Tienda elegido para esta mascota (ver sceneColorStorage:
   // almacén propio, no es "por grupo" como color/textura/pieza).
   const [fondoMascota, setFondoMascota] = useState<string>(FONDO_DEFECTO);
@@ -1425,15 +1441,22 @@ export function Scene3DPocScreen() {
     const colores: Record<string, string> = {};
     const texturas: Record<string, string> = {};
     const piezas: Record<string, string> = {};
+    const rotaciones: Record<string, number> = {};
     for (const grupo in grupos) {
       if (grupos[grupo].color != null) colores[grupo] = grupos[grupo].color as string;
       if (grupos[grupo].texturaId != null) texturas[grupo] = grupos[grupo].texturaId as string;
       const piezaId = grupos[grupo].piezaId;
-      if (piezaId != null && PIEZA_POR_ID[piezaId]?.glb != null) piezas[grupo] = piezaId;
+      if (piezaId != null && PIEZA_POR_ID[piezaId]?.glb != null) {
+        piezas[grupo] = piezaId;
+        // Dato antiguo sin rotY (anterior a "Girar") = 0, misma pieza con su
+        // orientación por defecto.
+        rotaciones[grupo] = grupos[grupo].rotY ?? 0;
+      }
     }
     setColoresMascota(colores);
     setTexturasMascota(texturas);
     setPiezasMascota(piezas);
+    setRotacionesMascota(rotaciones);
   };
 
   // Se recarga en cada enfoque (no solo al montar) para que, al volver de la
@@ -1700,6 +1723,23 @@ export function Scene3DPocScreen() {
     (navigation as any).navigate('Tienda', { categoriaInicial: 'juguete', slotDestino: slot });
   };
 
+  // ⟲/⟳ en la hoja de un juguete: gira 45° alrededor del eje Y (ver
+  // PiezaCatalogoActiva/slotJuguete) y guarda ya el ángulo resultante (no solo
+  // al cerrar la hoja), para no perderlo si la app se cierra a medias. La
+  // hoja se queda abierta a propósito, para poder girar varias veces seguidas.
+  const girarJuguete = async (sentido: 1 | -1) => {
+    if (activePet == null || jugueteSheet == null) return;
+    const actual = rotacionesMascota[jugueteSheet.grupo] ?? 0;
+    const nuevo = ((actual + sentido * 45) % 360 + 360) % 360;
+    try {
+      const actualizado = await guardarRotacionJuguete(activePet.id, jugueteSheet.grupo, nuevo);
+      repartirPersonalizacion(actualizado);
+    } catch (error) {
+      console.error('Error al girar el juguete:', error);
+      Alert.alert('No se pudo girar', error instanceof Error ? error.message : 'Ocurrió un problema.');
+    }
+  };
+
   // "Guardar" en la hoja de un juguete: vacía el slot (el juguete sigue
   // comprado, solo deja de estar colocado; no se reembolsa ni se pierde, ver
   // encargo de los 3 slots).
@@ -1911,6 +1951,7 @@ export function Scene3DPocScreen() {
             coloresMascota={coloresConPrueba}
             texturasMascota={texturasConPrueba}
             piezasMascota={piezasConPrueba}
+            rotacionesMascota={rotacionesMascota}
             petId={activePet?.id ?? ''}
           />
         </FilamentScene>
@@ -2048,6 +2089,15 @@ export function Scene3DPocScreen() {
             <Text style={styles.panelTitulo}>{PIEZA_POR_ID[jugueteSheet.piezaId]?.nombre ?? 'Juguete'}</Text>
             <TouchableOpacity onPress={() => setJugueteSheet(null)}>
               <Ionicons name="close" size={22} color="#333" />
+            </TouchableOpacity>
+          </View>
+          <View style={styles.filaGirar}>
+            <Text style={styles.girarEtiqueta}>Girar</Text>
+            <TouchableOpacity style={styles.botonGirar} onPress={() => girarJuguete(-1)}>
+              <Text style={styles.botonGirarTexto}>⟲</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.botonGirar} onPress={() => girarJuguete(1)}>
+              <Text style={styles.botonGirarTexto}>⟳</Text>
             </TouchableOpacity>
           </View>
           <View style={styles.barraPruebaBotones}>
@@ -2188,6 +2238,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   barraPruebaTexto: { textAlign: 'center', color: '#5E6A3B', fontWeight: '600' },
+  // "Girar" en la hoja de un juguete (ver girarJuguete): etiqueta + ⟲/⟳.
+  filaGirar: { flexDirection: 'row', alignItems: 'center', gap: 14, justifyContent: 'center', marginBottom: 12 },
+  girarEtiqueta: { color: '#666', fontSize: 13 },
+  botonGirar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#f0f0f0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  botonGirarTexto: { fontSize: 20, color: '#5E6A3B' },
   barraPruebaBotones: { flexDirection: 'row', gap: 10, justifyContent: 'center' },
   botonDeshacer: {
     paddingVertical: 8,

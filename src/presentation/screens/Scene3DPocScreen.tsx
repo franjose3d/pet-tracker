@@ -1625,12 +1625,31 @@ export function Scene3DPocScreen() {
     [pets, activePet, selectPet]
   );
 
-  // Swipe horizontal para cambiar de mascota, acotado AL SELECTOR con el
-  // nombre en la parte inferior (ver styles.selectorMascotas más abajo), no a
-  // toda la pantalla: antes vivía en el panResponder de la escena 3D entera
+  // Toque simple (sin apenas desplazamiento) sobre el selector: pasa a la
+  // SIGUIENTE mascota, con bucle (de la última vuelve a la primera) — a
+  // diferencia de cambiarMascota (swipe, sin bucle): un toque no tiene forma
+  // de indicar dirección, así que solo avanza, y con bucle para que siga
+  // siendo útil al llegar a la última.
+  const siguienteMascotaCiclo = useCallback(() => {
+    if (activePet == null || pets.length === 0) return;
+    const indiceActual = pets.findIndex((p) => p.id === activePet.id);
+    if (indiceActual === -1) return;
+    const indiceNuevo = (indiceActual + 1) % pets.length;
+    selectPet(pets[indiceNuevo]).catch((error) => {
+      Alert.alert('No se pudo cambiar de mascota', error instanceof Error ? error.message : 'Ocurrió un problema.');
+    });
+  }, [pets, activePet, selectPet]);
+
+  // Cambio de mascota en el selector con el nombre en la parte inferior (ver
+  // styles.selectorMascotas más abajo), acotado a esa píldora, no a toda la
+  // pantalla: antes vivía en el panResponder de la escena 3D entera
   // (Scene3DPocContent) y, al competir con el paneo de la cámara, cambiaba de
-  // mascota por error con mucha facilidad. UMBRAL_SWIPE_PX/DURACION_SWIPE_MS
-  // son los mismos de siempre (rápido y bastante horizontal).
+  // mascota por error con mucha facilidad.
+  // Dos gestos posibles al soltar: swipe horizontal rápido (igual que
+  // siempre, UMBRAL_SWIPE_PX/DURACION_SWIPE_MS) O un toque simple (apenas
+  // movimiento, ver UMBRAL_TOQUE_PX) que avanza a la siguiente con bucle —
+  // la píldora es pequeña y en el dispositivo cuesta llegar a los 80px de
+  // swipe sin salirse, así que un toque tiene que bastar también.
   const horaToqueMascota = useRef(0);
   // Date.now() aislado en su propio useCallback: el linter trata el cuerpo de
   // un useMemo como una computación pura y prohíbe ahí llamar a una función
@@ -1651,17 +1670,19 @@ export function Scene3DPocScreen() {
         onPanResponderRelease: (_e, gestureState) => {
           // prueba != null: con una "prueba" de la Tienda activa no tiene
           // sentido cambiar de mascota a mitad de una prueba sin confirmar/deshacer.
-          if (
-            prueba == null &&
+          if (prueba != null) return;
+          const esSwipe =
             Math.abs(gestureState.dx) >= UMBRAL_SWIPE_PX &&
             Math.abs(gestureState.dx) > 2 * Math.abs(gestureState.dy) &&
-            ahoraMascota() - horaToqueMascota.current < DURACION_SWIPE_MS
-          ) {
+            ahoraMascota() - horaToqueMascota.current < DURACION_SWIPE_MS;
+          if (esSwipe) {
             cambiarMascota(gestureState.dx < 0 ? 1 : -1);
+          } else if (Math.abs(gestureState.dx) < UMBRAL_TOQUE_PX && Math.abs(gestureState.dy) < UMBRAL_TOQUE_PX) {
+            siguienteMascotaCiclo();
           }
         },
       }),
-    [cambiarMascota, prueba, ahoraMascota]
+    [cambiarMascota, siguienteMascotaCiclo, prueba, ahoraMascota]
   );
 
   const irATienda = () => {
@@ -1894,7 +1915,11 @@ export function Scene3DPocScreen() {
           />
         </FilamentScene>
         {pets.length > 1 && (
-          <View style={[styles.selectorMascotas, styles.pildora]} {...panResponderMascota.panHandlers}>
+          <View
+            style={[styles.selectorMascotas, styles.pildora]}
+            hitSlop={{ top: 12, bottom: 12, left: 20, right: 20 }}
+            {...panResponderMascota.panHandlers}
+          >
             <View style={styles.puntosMascotas}>
               {pets.map((p) => (
                 <View key={p.id} style={[styles.puntoMascota, p.id === activePet?.id && styles.puntoMascotaActivo]} />

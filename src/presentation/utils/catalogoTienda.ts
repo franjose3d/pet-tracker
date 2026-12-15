@@ -27,6 +27,12 @@ export const catalogoPiezas = require('../../../assets/3d/catalogo/catalogo-piez
     // para cuando, tras comprobarlo en pantalla, un juguete necesita un
     // ajuste fino que la fórmula genérica no acierta.
     escala?: number;
+    // Solo muebles: posición mundial (glTF) de los anclajes Slot_Botiquin/
+    // Slot_Cartilla que trae el glb de la pieza, ya calculada (ver
+    // contrato-piezas.md sección 4) — el Botiquin/Cartilla de la escena se
+    // mueven ahí en vez de a su posición por defecto (ver
+    // BOTIQUIN_DEFECTO_GLTF/CARTILLA_DEFECTO_GLTF en Scene3DPocScreen).
+    slots_gltf_m?: { botiquin: [number, number, number]; cartilla: [number, number, number] };
   }[];
   categorias: string[];
 };
@@ -107,6 +113,30 @@ const ARCHIVO_PIEZA: Record<string, number> = {
   juguete_ardilla: require('../../../assets/3d/catalogo/juguetes/juguete_ardilla.glb'),
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   juguete_patito: require('../../../assets/3d/catalogo/juguetes/juguete_patito.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  mueble_clasico: require('../../../assets/3d/catalogo/muebles/mueble_clasico.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  mueble_cubo_1: require('../../../assets/3d/catalogo/muebles/mueble_cubo_1.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  mueble_cubo_2: require('../../../assets/3d/catalogo/muebles/mueble_cubo_2.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  mueble_balda_1: require('../../../assets/3d/catalogo/muebles/mueble_balda_1.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  mueble_balda_2: require('../../../assets/3d/catalogo/muebles/mueble_balda_2.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  mueble_balda_3: require('../../../assets/3d/catalogo/muebles/mueble_balda_3.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  comedero_bloque: require('../../../assets/3d/catalogo/comederos/comedero_bloque.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  comedero_gato_1: require('../../../assets/3d/catalogo/comederos/comedero_gato_1.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  comedero_gato_2: require('../../../assets/3d/catalogo/comederos/comedero_gato_2.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  comedero_cuencos: require('../../../assets/3d/catalogo/comederos/comedero_cuencos.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  comedero_doble: require('../../../assets/3d/catalogo/comederos/comedero_doble.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  comedero_pixel: require('../../../assets/3d/catalogo/comederos/comedero_pixel.glb'),
 };
 export { ARCHIVO_PIEZA };
 
@@ -332,6 +362,18 @@ const MINIATURA_POR_RUTA: Record<string, number> = {
   'miniaturas/textura_perros_acuarela.png': require('../../../assets/3d/miniaturas/textura_perros_acuarela.png'),
   'miniaturas/textura_safari.png': require('../../../assets/3d/miniaturas/textura_safari.png'),
   'miniaturas/textura_selva.png': require('../../../assets/3d/miniaturas/textura_selva.png'),
+  'miniaturas/mueble_clasico.png': require('../../../assets/3d/miniaturas/mueble_clasico.png'),
+  'miniaturas/mueble_cubo_1.png': require('../../../assets/3d/miniaturas/mueble_cubo_1.png'),
+  'miniaturas/mueble_cubo_2.png': require('../../../assets/3d/miniaturas/mueble_cubo_2.png'),
+  'miniaturas/mueble_balda_1.png': require('../../../assets/3d/miniaturas/mueble_balda_1.png'),
+  'miniaturas/mueble_balda_2.png': require('../../../assets/3d/miniaturas/mueble_balda_2.png'),
+  'miniaturas/mueble_balda_3.png': require('../../../assets/3d/miniaturas/mueble_balda_3.png'),
+  'miniaturas/comedero_bloque.png': require('../../../assets/3d/miniaturas/comedero_bloque.png'),
+  'miniaturas/comedero_gato_1.png': require('../../../assets/3d/miniaturas/comedero_gato_1.png'),
+  'miniaturas/comedero_gato_2.png': require('../../../assets/3d/miniaturas/comedero_gato_2.png'),
+  'miniaturas/comedero_cuencos.png': require('../../../assets/3d/miniaturas/comedero_cuencos.png'),
+  'miniaturas/comedero_doble.png': require('../../../assets/3d/miniaturas/comedero_doble.png'),
+  'miniaturas/comedero_pixel.png': require('../../../assets/3d/miniaturas/comedero_pixel.png'),
 };
 export function miniaturaDe(ruta: string | undefined): number | undefined {
   return ruta != null ? MINIATURA_POR_RUTA[ruta] : undefined;

@@ -505,6 +505,19 @@ const MATERIAL_PANEL_CUADRO = 'Cuadro_panel';
 const NODO_CUADRO = 'Cuadro';
 const COLOR_NOMBRE_DEFECTO = '#333333';
 
+// --- Muebles intercambiables (ver contrato-piezas.md sección 4) ---
+// Botiquin/Cartilla son nodos FIJOS de la escena (no piezas de catálogo, como
+// Cama/Mueble sí lo son): al elegir un mueble de catálogo se mueven a los
+// anclajes que trae ESE mueble (pieza.slots_gltf_m, ya en glTF, ver
+// catalogoTienda); al volver al mueble original (mueble_actual, sin entrada
+// en piezasMascota) se restauran aquí mismo, a mano, porque mueble_actual no
+// tiene glb propio (glb:null, viene ya en escena-perro-manga.glb) y por tanto
+// no tiene slots_gltf_m en el catálogo.
+const NODO_BOTIQUIN = 'Botiquin';
+const NODO_CARTILLA = 'Cartilla';
+const BOTIQUIN_DEFECTO_GLTF: [number, number, number] = [0.4961, 0.4388, 0.3531];
+const CARTILLA_DEFECTO_GLTF: [number, number, number] = [0.486, 0.4529, 0.5002];
+
 // baseColorFactor es un uniform en espacio LINEAL (convención PBR/glTF); los
 // hex de la paleta son sRGB (lo normal en un selector de color), así que hay
 // que convertir antes de aplicarlo o el color sale más oscuro/lavado de lo
@@ -764,7 +777,7 @@ function Scene3DPocContent({
   // que se busca aquí. state/modelAsset ya capturan todo lo que de verdad cambia.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const modeloEstable = useMemo(() => model, [model.state, modelAsset]);
-  const { scene, nameComponentManager, camera, view, choreographer } = useFilamentContext();
+  const { scene, nameComponentManager, camera, view, choreographer, transformManager } = useFilamentContext();
 
   // Pausa el dibujado mientras esta pestaña no está en primer plano (p.ej. la
   // Tienda apilada por encima): la escena sigue montada (no se pierde ningún
@@ -943,6 +956,28 @@ function Scene3DPocContent({
   // Entity del Cuadro, para aplicarle la textura del nombre (ver más abajo) y
   // para que el entity exista antes de generarla.
   const cuadroEntity = useMemo(() => modelAsset?.getFirstEntityByName(NODO_CUADRO) ?? null, [modelAsset]);
+
+  // --- Mueble intercambiable: recoloca Botiquin/Cartilla en los anclajes del
+  // mueble activo (o en su posición por defecto si no hay ninguno elegido).
+  // Ver NODO_BOTIQUIN/NODO_CARTILLA/BOTIQUIN_DEFECTO_GLTF/CARTILLA_DEFECTO_GLTF.
+  const botiquinEntity = useMemo(() => modelAsset?.getFirstEntityByName(NODO_BOTIQUIN) ?? null, [modelAsset]);
+  const cartillaEntity = useMemo(() => modelAsset?.getFirstEntityByName(NODO_CARTILLA) ?? null, [modelAsset]);
+  const muebleActivoId = piezasMascota['mueble'];
+  // Solo las piezas de catálogo con glb propio traen slots_gltf_m (ver
+  // catalogoTienda); mueble_actual (glb:null) no tiene, así que cae a los
+  // valores por defecto de arriba, igual que si no hubiera ninguna entrada.
+  const slotsMuebleActivo = useMemo(
+    () => (muebleActivoId != null ? (PIEZA_POR_ID[muebleActivoId]?.slots_gltf_m ?? null) : null),
+    [muebleActivoId]
+  );
+  useWorkletEffect(() => {
+    'worklet';
+    if (botiquinEntity == null || cartillaEntity == null) return;
+    const posBotiquin = slotsMuebleActivo?.botiquin ?? BOTIQUIN_DEFECTO_GLTF;
+    const posCartilla = slotsMuebleActivo?.cartilla ?? CARTILLA_DEFECTO_GLTF;
+    transformManager.setTransform(botiquinEntity, transformManager.createIdentityMatrix().translate(posBotiquin));
+    transformManager.setTransform(cartillaEntity, transformManager.createIdentityMatrix().translate(posCartilla));
+  });
 
   // Entities de cada grupo de color, resueltas una vez al cargar el modelo
   // (en el hilo JS, igual que cuadroEntity); ColoresPersonalizados solo toca

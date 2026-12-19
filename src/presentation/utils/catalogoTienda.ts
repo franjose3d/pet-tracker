@@ -246,6 +246,19 @@ const ARCHIVO_TEXTURA: Record<string, number> = {
   'tienda/desierto.jpg': require('../../../assets/3d/texturas-manga/tienda/desierto.jpg'),
   'tienda/nubes.jpg': require('../../../assets/3d/texturas-manga/tienda/nubes.jpg'),
   'tienda/estrellas.jpg': require('../../../assets/3d/texturas-manga/tienda/estrellas.jpg'),
+  'tienda/moqueta_safari.jpg': require('../../../assets/3d/texturas-manga/tienda/moqueta_safari.jpg'),
+  'tienda/moqueta_bosque.jpg': require('../../../assets/3d/texturas-manga/tienda/moqueta_bosque.jpg'),
+  'tienda/moqueta_delfines.jpg': require('../../../assets/3d/texturas-manga/tienda/moqueta_delfines.jpg'),
+  'tienda/moqueta_huesos_huellas.jpg': require('../../../assets/3d/texturas-manga/tienda/moqueta_huesos_huellas.jpg'),
+  'tienda/moqueta_gatos_caras.jpg': require('../../../assets/3d/texturas-manga/tienda/moqueta_gatos_caras.jpg'),
+  'tienda/moqueta_espinas.jpg': require('../../../assets/3d/texturas-manga/tienda/moqueta_espinas.jpg'),
+  'tienda/moqueta_gatos.jpg': require('../../../assets/3d/texturas-manga/tienda/moqueta_gatos.jpg'),
+  'tienda/moqueta_mascotas.jpg': require('../../../assets/3d/texturas-manga/tienda/moqueta_mascotas.jpg'),
+  'tienda/moqueta_casetas.jpg': require('../../../assets/3d/texturas-manga/tienda/moqueta_casetas.jpg'),
+  'tienda/moqueta_huesos_corazones.jpg': require('../../../assets/3d/texturas-manga/tienda/moqueta_huesos_corazones.jpg'),
+  'tienda/moqueta_cachorros.jpg': require('../../../assets/3d/texturas-manga/tienda/moqueta_cachorros.jpg'),
+  'tienda/moqueta_huesos_sueltos.jpg': require('../../../assets/3d/texturas-manga/tienda/moqueta_huesos_sueltos.jpg'),
+  'tienda/moqueta_collares.jpg': require('../../../assets/3d/texturas-manga/tienda/moqueta_collares.jpg'),
 };
 // Solo las texturas en_app:true tienen archivo copiado/registrado arriba.
 export const ARCHIVO_POR_TEXTURA_ID: Record<string, number> = Object.fromEntries(
@@ -436,6 +449,19 @@ const MINIATURA_POR_RUTA: Record<string, number> = {
   'miniaturas/cuadro_hueso.png': require('../../../assets/3d/miniaturas/cuadro_hueso.png'),
   'miniaturas/cuadro_ornamentado.png': require('../../../assets/3d/miniaturas/cuadro_ornamentado.png'),
   'miniaturas/cuadro_pixel.png': require('../../../assets/3d/miniaturas/cuadro_pixel.png'),
+  'miniaturas/textura_moqueta_safari.png': require('../../../assets/3d/miniaturas/textura_moqueta_safari.png'),
+  'miniaturas/textura_moqueta_bosque.png': require('../../../assets/3d/miniaturas/textura_moqueta_bosque.png'),
+  'miniaturas/textura_moqueta_delfines.png': require('../../../assets/3d/miniaturas/textura_moqueta_delfines.png'),
+  'miniaturas/textura_moqueta_huesos_huellas.png': require('../../../assets/3d/miniaturas/textura_moqueta_huesos_huellas.png'),
+  'miniaturas/textura_moqueta_gatos_caras.png': require('../../../assets/3d/miniaturas/textura_moqueta_gatos_caras.png'),
+  'miniaturas/textura_moqueta_espinas.png': require('../../../assets/3d/miniaturas/textura_moqueta_espinas.png'),
+  'miniaturas/textura_moqueta_gatos.png': require('../../../assets/3d/miniaturas/textura_moqueta_gatos.png'),
+  'miniaturas/textura_moqueta_mascotas.png': require('../../../assets/3d/miniaturas/textura_moqueta_mascotas.png'),
+  'miniaturas/textura_moqueta_casetas.png': require('../../../assets/3d/miniaturas/textura_moqueta_casetas.png'),
+  'miniaturas/textura_moqueta_huesos_corazones.png': require('../../../assets/3d/miniaturas/textura_moqueta_huesos_corazones.png'),
+  'miniaturas/textura_moqueta_cachorros.png': require('../../../assets/3d/miniaturas/textura_moqueta_cachorros.png'),
+  'miniaturas/textura_moqueta_huesos_sueltos.png': require('../../../assets/3d/miniaturas/textura_moqueta_huesos_sueltos.png'),
+  'miniaturas/textura_moqueta_collares.png': require('../../../assets/3d/miniaturas/textura_moqueta_collares.png'),
 };
 export function miniaturaDe(ruta: string | undefined): number | undefined {
   return ruta != null ? MINIATURA_POR_RUTA[ruta] : undefined;

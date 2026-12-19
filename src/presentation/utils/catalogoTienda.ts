@@ -13,7 +13,10 @@ export const catalogoPiezas = require('../../../assets/3d/catalogo/catalogo-piez
     nombre: string;
     glb: string | null;
     nodos_escena?: string[];
-    color_defecto: string;
+    // null en piezas no teñibles cuyo color viene horneado en la textura
+    // (p.ej. las correas: ver tenible más abajo), sin un color de app que
+    // pueda servir de "defecto" para Restablecer.
+    color_defecto: string | null;
     tenible: boolean;
     precio_puntos: number;
     miniatura: string;
@@ -137,6 +140,18 @@ const ARCHIVO_PIEZA: Record<string, number> = {
   comedero_doble: require('../../../assets/3d/catalogo/comederos/comedero_doble.glb'),
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   comedero_pixel: require('../../../assets/3d/catalogo/comederos/comedero_pixel.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  correa_plana: require('../../../assets/3d/catalogo/correas/correa_plana.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  correa_cuerda: require('../../../assets/3d/catalogo/correas/correa_cuerda.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  correa_retractil: require('../../../assets/3d/catalogo/correas/correa_retractil.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  correa_acolchada: require('../../../assets/3d/catalogo/correas/correa_acolchada.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  correa_cadena: require('../../../assets/3d/catalogo/correas/correa_cadena.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  correa_huellas: require('../../../assets/3d/catalogo/correas/correa_huellas.glb'),
 };
 export { ARCHIVO_PIEZA };
 
@@ -374,6 +389,12 @@ const MINIATURA_POR_RUTA: Record<string, number> = {
   'miniaturas/comedero_cuencos.png': require('../../../assets/3d/miniaturas/comedero_cuencos.png'),
   'miniaturas/comedero_doble.png': require('../../../assets/3d/miniaturas/comedero_doble.png'),
   'miniaturas/comedero_pixel.png': require('../../../assets/3d/miniaturas/comedero_pixel.png'),
+  'miniaturas/correa_plana.png': require('../../../assets/3d/miniaturas/correa_plana.png'),
+  'miniaturas/correa_cuerda.png': require('../../../assets/3d/miniaturas/correa_cuerda.png'),
+  'miniaturas/correa_retractil.png': require('../../../assets/3d/miniaturas/correa_retractil.png'),
+  'miniaturas/correa_acolchada.png': require('../../../assets/3d/miniaturas/correa_acolchada.png'),
+  'miniaturas/correa_cadena.png': require('../../../assets/3d/miniaturas/correa_cadena.png'),
+  'miniaturas/correa_huellas.png': require('../../../assets/3d/miniaturas/correa_huellas.png'),
 };
 export function miniaturaDe(ruta: string | undefined): number | undefined {
   return ruta != null ? MINIATURA_POR_RUTA[ruta] : undefined;
@@ -404,8 +425,8 @@ export function hexALinealFloat4Estatico(hex: string): [number, number, number, 
 // siempre, ya resuelto en escena-perro.json.
 export const DEFECTO_LINEAL_POR_PIEZA: Record<string, [number, number, number, number]> = Object.fromEntries(
   catalogoPiezas.piezas
-    .filter((p) => p.glb != null)
-    .map((p) => [`${p.id}_mat`, hexALinealFloat4Estatico(p.color_defecto)])
+    .filter((p) => p.glb != null && p.color_defecto != null)
+    .map((p) => [`${p.id}_mat`, hexALinealFloat4Estatico(p.color_defecto as string)])
 );
 
 export const ESPECIE_POR_PET_SPECIES: Record<string, 'perro' | 'gato'> = { dog: 'perro', cat: 'gato' };

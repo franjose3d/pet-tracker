@@ -368,7 +368,11 @@ for (const piezaId of Object.keys(ARCHIVO_PIEZA)) {
   const accionDelTipo = nodoOriginalDelTipo != null ? ACCION_POR_NODO[nodoOriginalDelTipo] : undefined;
   if (accionDelTipo != null) ACCION_POR_NODO[piezaId] = accionDelTipo;
   const grupoColorDelTipo = GRUPO_COLOR_POR_TIPO[pieza.tipo];
-  if (grupoColorDelTipo != null) GRUPO_COLOR_POR_NODO[piezaId] = grupoColorDelTipo;
+  // pieza.tenible: las correas nuevas tienen color horneado en la textura
+  // (igual que los juguetes, pero su tipo SÍ tiene grupo de color por el nodo
+  // "Correa" de la escena) — sin este chequeo, tocarlas en modo "Colores"
+  // abriría un selector que no haría nada útil.
+  if (grupoColorDelTipo != null && pieza.tenible) GRUPO_COLOR_POR_NODO[piezaId] = grupoColorDelTipo;
 }
 
 // Aislado y memoizado para que un re-render del padre (p.ej. al cambiar
@@ -1431,7 +1435,9 @@ export function Scene3DPocScreen() {
       const pieza = PIEZA_POR_ID[piezasMascota[tipo]];
       if (pieza == null) continue;
       const grupo = GRUPO_COLOR_POR_TIPO[tipo];
-      if (grupo == null) continue;
+      // pieza.color_defecto == null: piezas no teñibles sin color de app (ver
+      // correas), no hay nada que usar como "efectivo" aquí.
+      if (grupo == null || pieza.color_defecto == null) continue;
       const actual = resultado[grupo];
       if (actual == null || actual === RESTABLECER) resultado[grupo] = pieza.color_defecto;
     }

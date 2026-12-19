@@ -36,6 +36,11 @@ export const catalogoPiezas = require('../../../assets/3d/catalogo/catalogo-piez
     // mueven ahí en vez de a su posición por defecto (ver
     // BOTIQUIN_DEFECTO_GLTF/CARTILLA_DEFECTO_GLTF en Scene3DPocScreen).
     slots_gltf_m?: { botiquin: [number, number, number]; cartilla: [number, number, number] };
+    // Solo cuadros: nombre real del material del marco en el glb (p.ej.
+    // "cuadro_clasico_mat"). El resto de materiales del glb (Cuadro_panel,
+    // donde se pinta el nombre de la mascota, y Tinta_manga) no deben
+    // teñirse nunca — ver soloMaterial en entidadesPorGrupo (Scene3DPocScreen).
+    material_marco?: string;
   }[];
   categorias: string[];
 };
@@ -152,6 +157,30 @@ const ARCHIVO_PIEZA: Record<string, number> = {
   correa_cadena: require('../../../assets/3d/catalogo/correas/correa_cadena.glb'),
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   correa_huellas: require('../../../assets/3d/catalogo/correas/correa_huellas.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  arenero_cubierto: require('../../../assets/3d/catalogo/areneros/arenero_cubierto.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  arenero_capota: require('../../../assets/3d/catalogo/areneros/arenero_capota.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  arenero_hexagonal: require('../../../assets/3d/catalogo/areneros/arenero_hexagonal.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  arenero_piedra: require('../../../assets/3d/catalogo/areneros/arenero_piedra.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  arenero_tablas: require('../../../assets/3d/catalogo/areneros/arenero_tablas.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  arenero_roca: require('../../../assets/3d/catalogo/areneros/arenero_roca.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cuadro_clasico: require('../../../assets/3d/catalogo/cuadros/cuadro_clasico.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cuadro_redondeado: require('../../../assets/3d/catalogo/cuadros/cuadro_redondeado.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cuadro_huellas: require('../../../assets/3d/catalogo/cuadros/cuadro_huellas.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cuadro_hueso: require('../../../assets/3d/catalogo/cuadros/cuadro_hueso.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cuadro_ornamentado: require('../../../assets/3d/catalogo/cuadros/cuadro_ornamentado.glb'),
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  cuadro_pixel: require('../../../assets/3d/catalogo/cuadros/cuadro_pixel.glb'),
 };
 export { ARCHIVO_PIEZA };
 
@@ -395,6 +424,18 @@ const MINIATURA_POR_RUTA: Record<string, number> = {
   'miniaturas/correa_acolchada.png': require('../../../assets/3d/miniaturas/correa_acolchada.png'),
   'miniaturas/correa_cadena.png': require('../../../assets/3d/miniaturas/correa_cadena.png'),
   'miniaturas/correa_huellas.png': require('../../../assets/3d/miniaturas/correa_huellas.png'),
+  'miniaturas/arenero_cubierto.png': require('../../../assets/3d/miniaturas/arenero_cubierto.png'),
+  'miniaturas/arenero_capota.png': require('../../../assets/3d/miniaturas/arenero_capota.png'),
+  'miniaturas/arenero_hexagonal.png': require('../../../assets/3d/miniaturas/arenero_hexagonal.png'),
+  'miniaturas/arenero_piedra.png': require('../../../assets/3d/miniaturas/arenero_piedra.png'),
+  'miniaturas/arenero_tablas.png': require('../../../assets/3d/miniaturas/arenero_tablas.png'),
+  'miniaturas/arenero_roca.png': require('../../../assets/3d/miniaturas/arenero_roca.png'),
+  'miniaturas/cuadro_clasico.png': require('../../../assets/3d/miniaturas/cuadro_clasico.png'),
+  'miniaturas/cuadro_redondeado.png': require('../../../assets/3d/miniaturas/cuadro_redondeado.png'),
+  'miniaturas/cuadro_huellas.png': require('../../../assets/3d/miniaturas/cuadro_huellas.png'),
+  'miniaturas/cuadro_hueso.png': require('../../../assets/3d/miniaturas/cuadro_hueso.png'),
+  'miniaturas/cuadro_ornamentado.png': require('../../../assets/3d/miniaturas/cuadro_ornamentado.png'),
+  'miniaturas/cuadro_pixel.png': require('../../../assets/3d/miniaturas/cuadro_pixel.png'),
 };
 export function miniaturaDe(ruta: string | undefined): number | undefined {
   return ruta != null ? MINIATURA_POR_RUTA[ruta] : undefined;

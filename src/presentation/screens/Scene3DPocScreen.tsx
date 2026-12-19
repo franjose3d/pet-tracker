@@ -277,16 +277,32 @@ const ASPECTO_ORIGINAL_POR_GRUPO_EFECTIVO: Record<string, string> = (() => {
 })();
 
 // El resto de grupos (Arenero/Botiquin/Correa/Cartilla/Cuadro/
-// Habitacion_Suelo/Pared_*) van SIEMPRE en blanco, sin excepción: a
-// diferencia de Cama/Mueble/Alfombra/Plato (arriba, que solo cambian el
-// DEFECTO y siguen siendo tintables), aquí se ignora cualquier color
-// guardado o elegido porque todo el color ya está horneado en su textura.
-// A diferencia de Arenero/Botiquin/Correa/Cartilla (multiplicativos que de
-// momento se dejan siempre en blanco arriba, sin tocarlos), la báscula y la
-// percha sí deben teñirse de verdad: el encargo pide un tinte multiplicativo real.
+// Habitacion_Suelo/Pared_*) van en blanco por DEFECTO (nodo de escena sin
+// pieza de catálogo activa, o pieza activa no teñible): el color horneado en
+// su textura se ve tal cual, igual que antes de que existiera ningún catálogo
+// para ellos.
+// A diferencia de Botiquin/Cartilla/Cuadro/Habitacion_Suelo/Pared_* (sin
+// ninguna pieza de catálogo propia teñible todavía), Arenero y Correa SÍ
+// tienen piezas de catálogo mezclando teñibles y no teñibles (ver
+// catalogo-piezas.json): forzar blanco a todo el grupo sin más rompería el
+// tinte real de un arenero teñible equipado. Por eso, a diferencia de la
+// báscula/percha (siempre teñibles, sin nodo de escena "de serie" con el que
+// competir), aquí el forzado a blanco se recalcula cada vez según la pieza
+// ACTIVA de ese tipo (ver gruposForzadosBlanco en Scene3DPocContent):
+// ninguna pieza activa, o una no teñible (p.ej. arenero_piedra), fuerza
+// blanco iqual que siempre; una pieza teñible activa (p.ej.
+// arenero_cubierto) se excluye de la lista y se tiñe de verdad.
 const GRUPOS_MULTIPLICATIVOS_TENIBLES_EN_MANGA = ['bascula', 'percha'];
 const GRUPOS_FORZADOS_BLANCO_EN_MANGA = Object.keys(NODOS_POR_GRUPO_COLOR).filter(
   (grupo) => !GRUPOS_BLANCOS_EN_MANGA.includes(grupo) && !GRUPOS_MULTIPLICATIVOS_TENIBLES_EN_MANGA.includes(grupo)
+);
+// grupo de color -> tipo de catálogo (inverso de GRUPO_COLOR_POR_TIPO): para
+// saber, dado un grupo forzado a blanco por defecto (p.ej. "Arenero"), qué
+// entrada de piezasMascota mirar para decidir si la pieza ACTIVA de ese tipo
+// es teñible. 1:1 (cada tipo tiene un único grupo de color), de ahí el
+// Object.fromEntries directo sin agrupar.
+const TIPO_POR_GRUPO_COLOR: Record<string, string> = Object.fromEntries(
+  Object.entries(GRUPO_COLOR_POR_TIPO).map(([tipo, grupo]) => [grupo, tipo])
 );
 
 // Este grupo de TEXTURA (no de color) se ignora si no se ha elegido
@@ -960,6 +976,12 @@ function Scene3DPocContent({
   // Entity del Cuadro, para aplicarle la textura del nombre (ver más abajo) y
   // para que el entity exista antes de generarla.
   const cuadroEntity = useMemo(() => modelAsset?.getFirstEntityByName(NODO_CUADRO) ?? null, [modelAsset]);
+  // Con un cuadro de catálogo equipado (ver entidadPorTipo, lo rellena
+  // PiezaCatalogoActiva cuando su glb ya cargó), el nombre se pinta sobre SU
+  // Cuadro_panel, no el de la escena base: cada glb de catálogo trae su
+  // propio Cuadro_panel con la misma UV, así que el mismo PNG sirve para
+  // cualquiera de los dos sin cambiar petNamePanelTexture.
+  const cuadroActivoEntity = entidadPorTipo['cuadro'] ?? cuadroEntity;
 
   // --- Mueble intercambiable: recoloca Botiquin/Cartilla en los anclajes del
   // mueble activo (o en su posición por defecto si no hay ninguno elegido).
@@ -1001,10 +1023,15 @@ function Scene3DPocContent({
     // el de la escena base) es el que debe teñir Colores. Solo para tipos
     // realmente colorables (ver GRUPO_COLOR_POR_TIPO: "juguete" no tiene
     // entrada a propósito, no se tiñe ni aparece en Colores).
+    // soloMaterial: pieza.material_marco (solo cuadros, ver catalogoTienda) —
+    // sin esto, un cuadro de catálogo teñiría también Cuadro_panel (donde se
+    // pinta el nombre) al no tener ningún soloMaterial propio como sí tiene
+    // el Cuadro de la escena base (editable:"color_marco" -> 'Cuadro_marco').
     for (const tipo in entidadPorTipo) {
       const grupo = GRUPO_COLOR_POR_TIPO[tipo];
       if (grupo == null) continue;
-      resultado[grupo] = [{ entity: entidadPorTipo[tipo] }];
+      const pieza = PIEZA_POR_ID[piezasMascota[tipo]];
+      resultado[grupo] = [{ entity: entidadPorTipo[tipo], soloMaterial: pieza?.material_marco }];
     }
     // La báscula y la percha viven en su propio modelo (basculaAsset/
     // perchaAsset), no en modelAsset: su entity nunca sale del bucle de
@@ -1012,11 +1039,24 @@ function Scene3DPocContent({
     if (basculaEntity != null) resultado['bascula'] = [{ entity: basculaEntity }];
     if (perchaEntity != null) resultado['percha'] = [{ entity: perchaEntity }];
     return resultado;
-  }, [modelAsset, entidadPorTipo, basculaEntity, perchaEntity]);
+  }, [modelAsset, entidadPorTipo, basculaEntity, perchaEntity, piezasMascota]);
 
   // Defectos de Restablecer en Colores (ver DEFECTO_LINEAL_POR_MATERIAL_EFECTIVO).
   const defectoPorMaterial = DEFECTO_LINEAL_POR_MATERIAL_EFECTIVO;
-  const gruposForzadosBlanco = GRUPOS_FORZADOS_BLANCO_EN_MANGA;
+  // Dinámico (no la constante tal cual, ver TIPO_POR_GRUPO_COLOR más arriba):
+  // un grupo como "Arenero" se excluye del forzado a blanco SOLO mientras la
+  // pieza de catálogo activa para su tipo sea teñible (p.ej. arenero_cubierto);
+  // sin pieza activa, o con una no teñible (p.ej. arenero_piedra), se queda
+  // forzado a blanco como el resto.
+  const gruposForzadosBlanco = useMemo(
+    () =>
+      GRUPOS_FORZADOS_BLANCO_EN_MANGA.filter((grupo) => {
+        const tipo = TIPO_POR_GRUPO_COLOR[grupo];
+        const pieza = tipo != null ? PIEZA_POR_ID[piezasMascota[tipo]] : undefined;
+        return pieza?.tenible !== true;
+      }),
+    [piezasMascota]
+  );
 
   // Igual que entidadesPorGrupo, pero para los grupos de textura del
   // catálogo (ver catalogoTexturas): aquí cada entrada ya lleva el nombre
@@ -1254,8 +1294,8 @@ function Scene3DPocContent({
           has already been manually released" - el decodificado nativo puede
           seguir leyendo un buffer después de que el componente que lo pidió
           ya se desmontó si la carga se solapa con una recarga del modelo). */}
-      {model.state === 'loaded' && cuadroEntity != null && texturaUri != null && (
-        <PanelNombreTextura entity={cuadroEntity} uri={texturaUri} />
+      {model.state === 'loaded' && cuadroActivoEntity != null && texturaUri != null && (
+        <PanelNombreTextura entity={cuadroActivoEntity} uri={texturaUri} />
       )}
       {Object.keys(entidadesPorGrupo).length > 0 && (
         <ColoresPersonalizados
